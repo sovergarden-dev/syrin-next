@@ -20,7 +20,7 @@
 - Retain legacy collection backups and synchronize complete byte-bounded snapshots without silently removing local-only legacy entries.
 - Separate end-of-clip auto-next from sponsored-Reel skipping, with an ad-only status and shared master/snooze controls.
 - Collapse advanced settings, library tools and experimental platforms while preserving direct toolbar navigation into those sections.
-- Record browser phase timings and use the extension message API instead of direct worker debugging for test control.
+- Validate the extracted ZIP in CI; record browser phase timings and use the extension message API instead of direct worker debugging for test control.
 
 ### Deprecated
 
