@@ -171,9 +171,13 @@ test('real Document PiP follows a replacement media stream while lite mode is en
   await page.locator('[data-act="pip"]').click();
   const pipState = () => extension.evaluate(async tabId => (await chrome.scripting.executeScript({ target: { tabId }, func: () => {
     const video = window.documentPictureInPicture?.window?.document.querySelector('video');
-    return video?.srcObject ? { id: video.srcObject.id, width: video.videoWidth, live: video.srcObject.getVideoTracks().length > 0 && video.srcObject.getVideoTracks().every(track => track.readyState === 'live') } : null;
+    return video?.srcObject ? { id: video.srcObject.id, width: video.videoWidth, paused: video.paused, live: video.srcObject.getVideoTracks().length > 0 && video.srcObject.getVideoTracks().every(track => track.readyState === 'live') } : null;
   } }))[0].result, tabId);
   await expect.poll(pipState).toMatchObject({ width: 320, live: true });
+  await page.evaluate(() => document.querySelector('video').pause());
+  await expect.poll(pipState).toMatchObject({ paused: true });
+  await page.evaluate(() => document.querySelector('video').play());
+  await expect.poll(pipState).toMatchObject({ paused: false });
   const first = await pipState();
   await extension.evaluate(() => chrome.storage.sync.set({ liteMode: true }));
   await extension.evaluate(async tabId => chrome.scripting.executeScript({ target: { tabId }, func: async () => {

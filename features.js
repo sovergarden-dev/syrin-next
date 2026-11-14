@@ -252,8 +252,25 @@
   let pipPending = null;
   let pipSize = { w: 460, h: 780 };
   try { chrome.storage.local.get({ pipSize: null }).then((st) => { if (st && st.pipSize && st.pipSize.w > 120 && st.pipSize.h > 120) pipSize = st.pipSize; }); } catch {}
-  function pipSrcKeyOf(v) { return (v && (v.srcObject?.id || v.currentSrc || v.src)) || ''; }
+  function pipSrcKeyOf(v) {
+    const stream = v?.srcObject;
+    return stream?.getVideoTracks ? stream.id + ':' + stream.getVideoTracks().map(track => track.id + '/' + track.readyState + '/' + track.enabled).join(',') : v?.currentSrc || v?.src || '';
+  }
   function stopPipStream(stream) { for (const track of stream?.getTracks?.() || []) track.stop(); }
+  function pipSourceEnded(video) {
+    const tracks = video.srcObject?.getVideoTracks?.();
+    return !!tracks && (video.ended || (tracks.length > 0 && tracks.every(track => track.readyState === 'ended')));
+  }
+  function syncPipPlayback(video) {
+    if (!pipProxy?.srcObject) return;
+    if (pipSourceEnded(video)) { stopPipStream(pipProxy.srcObject); pipProxy.pause(); return; }
+    if (video.paused || video.ended || video.readyState < 2) { if (!pipProxy.paused) pipProxy.pause(); }
+    else if (pipProxy.paused) {
+      const proxy = pipProxy, stream = proxy.srcObject;
+      proxy.play().catch(() => { if (pipProxy === proxy && proxy.srcObject === stream && !video.paused && !video.ended) diagnostic('PIP_PLAY_FAILED'); });
+    }
+  }
+  for (const type of ['play', 'pause']) document.addEventListener(type, event => { if (pipSrcVideo && event.target === pipSrcVideo) syncPipPlayback(pipSrcVideo); }, true);
   function pipReset() {
     stopPipStream(pipProxy?.srcObject);
     stopPipStream(pipPending?.stream);
@@ -281,8 +298,8 @@
       stopPipStream(pipProxy.srcObject);
       pipProxy.srcObject = stream;
       pipProxy.muted = true;
-      pipProxy.play().catch(() => diagnostic('PIP_PLAY_FAILED'));
       pipSrcVideo = v; pipSrcKey = key; pipPending = null;
+      syncPipPlayback(v);
       return 'attached';
     } catch { diagnostic('PIP_CAPTURE_UNSUPPORTED'); return 'unsupported'; }
   }
@@ -290,10 +307,11 @@
     if (!pipWin || !pipProxy) return;
     const v = getActiveVideo();
     if (!v) return;
+    if (pipSourceEnded(v)) { stopPipStream(pipPending?.stream); pipPending = null; syncPipPlayback(v); return; }
     // Đổi thẻ video / đổi nguồn / luồng chưa có hình → gắn lại luồng mới.
     const live = pipProxy.srcObject?.getVideoTracks().some(track => track.readyState === 'live');
-    if (v !== pipSrcVideo || pipSrcKeyOf(v) !== pipSrcKey || !live || (!pipProxy.videoWidth && v.readyState >= 2 && !v.paused)) pipAttach(v);
-    else if (pipProxy.paused) pipProxy.play().catch(() => {});
+    if (v !== pipSrcVideo || pipSrcKeyOf(v) !== pipSrcKey || !live) pipAttach(v);
+    syncPipPlayback(v);
   }
   async function openSmartPip() {
     if (!window.documentPictureInPicture || !documentPictureInPicture.requestWindow) return false;
@@ -308,7 +326,7 @@
       st.textContent = 'html,body{margin:0;height:100%;background:#000;overflow:hidden}video{width:100%;height:100%;object-fit:contain;background:#000;cursor:pointer}';
       d.head.appendChild(st);
       pipProxy = d.createElement('video');
-      pipProxy.autoplay = true; pipProxy.muted = true; pipProxy.playsInline = true;
+      pipProxy.muted = true; pipProxy.playsInline = true;
       d.body.appendChild(pipProxy);
       // Bấm vào hình = phát/tạm dừng clip thật; nháy đúp = chuyển clip kế.
       pipProxy.addEventListener('click', () => { const rv = pipSrcVideo || getActiveVideo(); if (!rv) return; if (rv.paused) rv.play().catch(() => {}); else rv.pause(); });

@@ -44,6 +44,8 @@
 
 ### Fixed
 
+- Keep PiP pause/resume and track changes synchronized with its source, release ended-source copies, and wait for the first frame without repeatedly replacing a live capture.
+
 - Clone an existing MediaStream for PiP so closing or replacing its capture cannot stop the source video.
 - Serialize activity-log clearing with diagnostic writes so old events cannot reappear after clearing.
 

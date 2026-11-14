@@ -37,7 +37,7 @@ test('synced author removal does not resurrect the local filter', async t => {
 test('active smart PiP follows a replaced video in lite mode', async t => {
   const f = await fixture(); t.after(f.close);
   const streams = [];
-  let activeStream;
+  let activeStream, frameReady = false;
   let closes = 0, captures = 0;
   const pendingTracks = [];
   const initialVideo = f.document.querySelector('video');
@@ -46,7 +46,7 @@ test('active smart PiP follows a replaced video in lite mode', async t => {
   const create = pipDocument.createElement.bind(pipDocument);
   pipDocument.createElement = tag => {
     const element = create(tag);
-    if (tag === 'video') Object.defineProperties(element, { srcObject: { get: () => activeStream, set(stream) { activeStream = stream; if (stream) streams.push(stream.id); } }, videoWidth: { get: () => activeStream ? 400 : 0 } });
+    if (tag === 'video') Object.defineProperties(element, { srcObject: { get: () => activeStream, set(stream) { activeStream = stream; if (stream) streams.push(stream.id); } }, videoWidth: { get: () => activeStream && frameReady ? 400 : 0 } });
     return element;
   };
   f.window.documentPictureInPicture = { requestWindow: async () => ({ document: pipDocument, addEventListener() {}, close() { closes++; } }) };
@@ -58,6 +58,9 @@ test('active smart PiP follows a replaced video in lite mode', async t => {
   tick(); await f.flush();
   assert.equal(captures, 1);
   assert.deepEqual(streams, ['https://video.fbcdn.net/123.mp4']);
+  tick(); await f.flush();
+  assert.equal(captures, 1);
+  frameReady = true;
   const nextVideo = f.prepareVideo(f.document.createElement('video'), 'https://video.fbcdn.net/456.mp4');
   nextVideo.readyState = 0;
   f.document.querySelector('video').replaceWith(nextVideo);
@@ -72,7 +75,7 @@ test('active smart PiP follows a replaced video in lite mode', async t => {
   assert.equal(activeStream.getVideoTracks()[0].readyState, 'live');
 });
 
-test('closing PiP releases only its own cloned MediaStream tracks', async t => {
+test('MediaStream PiP follows pause and resume and releases only its cloned tracks', async t => {
   const f = await fixture(); t.after(f.close);
   const sourceTrack = { readyState: 'live', stop() { this.readyState = 'ended'; } };
   const cloneTrack = { readyState: 'live', stop() { this.readyState = 'ended'; } };
@@ -83,8 +86,40 @@ test('closing PiP releases only its own cloned MediaStream tracks', async t => {
   const pipDocument = f.document.implementation.createHTMLDocument('PiP');
   f.window.documentPictureInPicture = { requestWindow: async () => ({ document: pipDocument, addEventListener() {}, close() {} }) };
   await f.send({ type: 'VIP_ACTION', action: 'pip' });
+  const proxy = pipDocument.querySelector('video');
+  Object.defineProperty(proxy, 'videoWidth', { value: 320 });
+  const tick = [...f.intervals.values()].find(interval => interval.ms === 800).fn;
+  video.pause(); tick(); await f.flush();
+  assert.equal(proxy.paused, true);
+  await video.play(); tick(); await f.flush();
+  assert.equal(proxy.paused, false);
   await f.send({ type: 'VIP_ACTION', action: 'pip' });
   assert.equal(sourceTrack.readyState, 'live');
   assert.equal(cloneTrack.readyState, 'ended');
   assert.equal(video.paused, false);
+});
+
+test('PiP follows video-track replacement inside the same MediaStream and releases an ended source', async t => {
+  const f = await fixture(); t.after(f.close);
+  const makeTrack = id => ({ id, enabled: true, readyState: 'live', stop() { this.readyState = 'ended'; } });
+  const copies = [], first = makeTrack('first'); let current = first;
+  const source = { id: 'same-stream', getTracks: () => [current], getVideoTracks: () => [current], clone() { const copy = makeTrack(current.id + '-copy'); copy.readyState = current.readyState; copy.enabled = current.enabled; copies.push(copy); return { id: copy.id, getTracks: () => [copy], getVideoTracks: () => [copy] }; } };
+  const video = f.document.querySelector('video'); video.srcObject = source;
+  const pipDocument = f.document.implementation.createHTMLDocument('PiP');
+  f.window.documentPictureInPicture = { requestWindow: async () => ({ document: pipDocument, addEventListener() {}, close() {} }) };
+  await f.send({ type: 'VIP_ACTION', action: 'pip' });
+  const proxy = pipDocument.querySelector('video'); Object.defineProperty(proxy, 'videoWidth', { value: 320 });
+  const tick = [...f.intervals.values()].find(interval => interval.ms === 800).fn;
+  current = makeTrack('second'); tick(); await f.flush();
+  assert.equal(proxy.srcObject.id, 'second-copy');
+  assert.equal(copies[0].readyState, 'ended');
+  assert.equal(first.readyState, 'live');
+  current.enabled = false; tick(); await f.flush();
+  assert.equal(proxy.srcObject.getVideoTracks()[0].enabled, false);
+  current.stop(); tick(); await f.flush();
+  assert.equal(proxy.paused, true);
+  assert.equal(proxy.srcObject.getVideoTracks()[0].readyState, 'ended');
+  assert.equal(copies.length, 3);
+  tick(); await f.flush();
+  assert.equal(copies.length, 3);
 });

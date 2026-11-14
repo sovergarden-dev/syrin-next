@@ -42,6 +42,8 @@ Document PiP retains the previous capture until the replacement video has media 
 
 For a video backed by an existing MediaStream, PiP owns cloned tracks. It does not recapture that element: stopping a recaptured track was observed to end the original source too. File/blob-backed video still uses the element capture API. Closing or replacing PiP releases its own stream without stopping the MediaStream source.
 
+The preview mirrors source pause/resume instead of autoplaying its independent copy. Stream identity includes video-track identifiers, lifetime and enabled state, so changes inside the same MediaStream are followed. Ended sources release their copies without repeated captures. A live capture waiting for its first frame is retained rather than recreated on every tick.
+
 PiP starts only through a manual action. Automatic entry on tab visibility or media-session events is retired; a stored legacy auto-PiP setting is inert. Playlist, bulk-download and advanced-filter expansion is frozen during the Facebook beta; existing data and optional controls remain.
 
 Remote URL subscriptions have no runtime entry point. Existing lists and legacy settings are not erased; only host grants outside the supported platform set are retired. Optional host declarations are limited to the supported platforms.
