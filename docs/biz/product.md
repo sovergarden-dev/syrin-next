@@ -13,3 +13,5 @@ Public distribution is the intended direction. No pricing or billing change is p
 Data stays in extension storage except for Chrome Sync when enabled and requested video downloads. Remote URL subscriptions are retired from the beta; imported lists remain available. Diagnostics must redact viewing URLs and author identities by default.
 
 The owner selected MIT licensing on 2026-11-14. The first beta remains focused on Facebook; other adapters and advanced library tools stay opt-in. The development ZIP has a separate pinned identity so the existing source checkout can retain its installation and data. There is no Chrome Web Store item yet.
+
+The owner deferred Google Sync verification. Local backup and restore provide the supported manual transfer path for this beta. Automatic PiP is retired; manual PiP remains. Expansion of playlists, bulk downloads and advanced filters is paused while the core Facebook experience is verified. Store copy and screenshots are prepared for review without publishing.

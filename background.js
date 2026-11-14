@@ -227,7 +227,7 @@ chrome.runtime.onInstalled.addListener(async details => {
   await retireRemotePermissions();
   await registrations(); await refreshTabs();
 });
-chrome.runtime.onStartup.addListener(() => retireRemotePermissions().then(registrations).catch(() => {}));
+chrome.runtime.onStartup.addListener(() => SyrinStore.migrate().then(retireRemotePermissions).then(registrations).catch(() => {}));
 chrome.permissions.onAdded.addListener(() => { bindDownloads(); registrations().then(refreshTabs).catch(() => {}); });
 chrome.permissions.onRemoved.addListener(() => registrations().then(refreshTabs).catch(() => {}));
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -244,6 +244,10 @@ chrome.tabs.onRemoved.addListener(id => {
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   (async () => {
     if (sender.id !== chrome.runtime.id) return { ok: false, error: 'unknown-sender' };
+    if (message?.type?.startsWith('SN_BACKUP_')) {
+      if (!sender.url?.startsWith(`chrome-extension://${chrome.runtime.id}/`) || (sender.frameId || 0) !== 0) return { ok: false, error: 'extension-page-required' };
+      return SyrinStore.execute(message);
+    }
     if (message?.type === 'SN_FB_PROFILE_READY') {
       const operation = [...facebookBlocks.values()].find(item => item.tabId === sender.tab?.id);
       const profile = SyrinNext.facebookProfile(sender.url || '');

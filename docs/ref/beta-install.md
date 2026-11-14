@@ -4,13 +4,15 @@ Gói beta unpacked có định danh cố định riêng, khác với bản ngu�
 
 ## Chuyển từ bản đang dùng
 
-1. Trong bản cũ, mở Cài đặt & thư viện, mở Thư viện và chọn Xuất JSON. File chứa yêu thích, ghi chú/thư mục, danh sách bỏ qua và từ khóa.
+1. Trong bản cũ, mở Cài đặt & thư viện, mở Dữ liệu & chẩn đoán và chọn Xuất bản sao đầy đủ. Nếu chưa có nút này, cập nhật mã nguồn trong đúng thư mục cũ rồi Reload, hoặc dùng Xuất JSON ở mục Thư viện để chuyển riêng thư viện.
 2. Giữ bản cũ đã cài nhưng tắt nó trong Chrome Extensions. Không bật đồng thời hai bản trên cùng tab Facebook.
 3. Giải nén ZIP có hậu tố `-beta` vào một thư mục mới. Bật Developer mode, chọn Load unpacked và chọn thư mục mới này.
-4. Mở Thư viện của bản beta và nhập file JSON. Kiểm tra số mục và một vài ghi chú trước khi tiếp tục sử dụng.
-5. Cài đặt cá nhân và nhật ký chặn Facebook vẫn ở bản cũ; file thư viện không chuyển hai loại dữ liệu đó. Cấu hình lại tùy chọn cần dùng trong beta và giữ bản cũ nếu còn cần nhật ký.
+4. Trong bản beta, mở Dữ liệu & chẩn đoán, chọn bản sao, kiểm tra nội dung xem trước rồi bấm Áp dụng bản sao. Cài đặt được thay thế; các danh sách được gộp và giữ mục đã có trên máy. File chỉ chứa thư viện vẫn dùng Nhập JSON trong Thư viện.
+5. Kiểm tra cài đặt, số mục và một vài ghi chú. Nhật ký chặn nhập lại mang nhãn Lịch sử nhập lại; nó không chứng minh trạng thái Facebook hiện tại. Cấp lại quyền tùy chọn cần dùng và tải lại các tab video. Giữ bản cũ đến khi đối chiếu xong.
 
 Việc này không chặn hay bỏ chặn thêm tài khoản Facebook. Những lần chặn đã thực hiện trên Facebook vẫn thuộc tài khoản Facebook, không phụ thuộc ID extension.
+
+Bản sao đầy đủ tối đa 2 MB chứa cài đặt, thư viện, tùy chọn hiển thị/âm lượng, lịch sử đã xem và nhật ký chặn. Nó không chứa cookie, mật khẩu, quyền trình duyệt, file video hay phiên playlist đang chạy. Trước khi áp dụng, tiện ích giữ một bản trên máy để xuất lại. Nếu khôi phục bị gián đoạn, dùng Tiếp tục khôi phục hoặc Dừng lần khôi phục chưa xong; đừng gỡ bản cài khi chưa xuất dữ liệu cần giữ. File chỉ chứa thư viện không chuyển cài đặt và nhật ký.
 
 ## Các lần cập nhật beta sau
 
@@ -20,7 +22,7 @@ ID beta hiện tại: `lpchpfodbnamfkompdindpcpdcghodno`. Các bản được đ
 
 ## Đồng bộ và giới hạn
 
-Các máy phải dùng cùng ID extension và cùng giao thức dữ liệu. Chrome Sync chỉ đồng bộ khi Chrome và tài khoản cho phép; việc lưu dữ liệu cục bộ hoặc gửi cho Chrome Sync chưa chứng minh máy khác đã nhận. Đồng bộ qua máy chủ Google cần được kiểm thử riêng bằng tài khoản thử nghiệm được chọn rõ.
+Các máy phải dùng cùng ID extension và cùng giao thức dữ liệu để dùng Chrome Sync. Chrome Sync phụ thuộc cài đặt tài khoản; việc lưu dữ liệu cục bộ hoặc gửi cho Chrome Sync chưa chứng minh máy khác đã nhận. Kiểm thử Google Sync được chủ dự án hoãn trong đợt này. Có thể chuyển dữ liệu bằng bản sao cục bộ mà không đăng nhập Google.
 
 Hiện chưa có mục Chrome Web Store. Khi tạo mục đó, phải đối chiếu public key/ID chính thức và chuẩn bị chuyển dữ liệu nếu ID khác. Không coi ID beta hiện tại là một mục đã được giữ chỗ trên cửa hàng.
 

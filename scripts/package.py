@@ -23,7 +23,7 @@ def archive_path(manifest):
 files = [
     'manifest.json', 'background.js', 'shared.js', 'ui.js', 'storage.js', 'content.js',
     'facebook.js', 'media.js', 'features.js', 'library.js', 'popup.html', 'popup.js', 'popup.css',
-    'options.html', 'options.js', 'options.css', 'theme.css', 'hud.css', 'privacy.html',
+    'options.html', 'options.js', 'options.css', 'theme.css', 'hud.css', 'privacy.html', 'help.html',
     'README.md', 'PRIVACY.md', 'CHANGELOG.md', 'LICENSE', 'docs/index.md',
     'docs/biz/product.md', 'docs/arch/runtime.md', 'docs/plan/done/syrin-next.md',
     'docs/research/syrin-next-verification.md',

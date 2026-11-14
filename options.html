@@ -22,6 +22,7 @@
 <a href="#advanced" data-i18n="advanced"></a>
 <a href="#platforms" data-i18n="platforms"></a>
 <a href="#data" data-i18n="data"></a>
+<a id="help" href="help.html" data-i18n="help"></a>
 </nav>
 <p id="version" class="hint"></p>
 <a href="privacy.html" data-i18n="privacy"></a>
@@ -103,14 +104,32 @@
 </details>
 <details id="data" class="card">
 <summary><h2 data-i18n="data"></h2></summary>
+<h3 data-i18n="fullBackup"></h3>
+<p class="hint" data-i18n="backupHint"></p>
+<div class="actions data-actions">
+<button id="export-full-backup" data-i18n="exportFullBackup"></button>
+<button id="import-full-backup" data-i18n="importFullBackup"></button>
+<button id="export-restore-recovery" data-i18n="exportRecovery" disabled></button>
+<button id="retry-restore" data-i18n="retryRestore" hidden></button>
+<button id="cancel-pending-restore" data-i18n="cancelPendingRestore" hidden></button>
+</div>
+<input id="full-backup-file" type="file" accept=".json,application/json" hidden>
+<p id="restore-status" class="hint" role="status"></p>
+<section id="restore-preview" class="card" hidden>
+<h3 data-i18n="restorePreview"></h3>
+<p id="restore-summary"></p>
+<p class="hint" data-i18n="restoreHint"></p>
+<p id="restore-permissions" class="hint"></p>
+<div class="actions"><button id="cancel-restore" data-i18n="cancel"></button><button id="apply-restore" class="primary" data-i18n="applyRestore"></button></div>
+</section>
 <div class="row"><span data-i18n="sync"></span><span id="sync-status" class="badge"></span></div>
 <div class="actions data-actions">
 <button id="retry-sync" data-i18n="retrySync"></button>
 <button id="diagnostics" data-i18n="diagnostics"></button>
-<button id="export-backup" data-i18n="exportBackup"></button>
 <button id="clear-seen" data-i18n="clearSeen"></button>
 <button id="clear-log" data-i18n="clearLog"></button>
 </div>
+<details><summary data-i18n="legacyBackup"></summary><p class="hint" data-i18n="legacyBackupHint"></p><button id="export-backup" data-i18n="exportBackup"></button></details>
 <p class="hint" data-i18n="resetHint"></p><button id="reset" data-i18n="reset"></button>
 </details>
 </main>

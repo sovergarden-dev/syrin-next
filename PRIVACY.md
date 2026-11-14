@@ -10,9 +10,10 @@ Syrin Next has no developer-operated backend, analytics service, advertising ser
 - Sync retains deletion markers and their item identifiers, together with an extension-generated random device identifier and revision counters, to prevent older copies from restoring removed items. The developer does not receive these records. Removing an item from a list therefore does not immediately erase its synchronization marker.
 - Local extension storage holds favorites (links, titles, optional notes and folders), skip lists, toolbar/PiP preferences, an optional viewing history, download status and recent diagnostic events.
 - New viewing-history entries are recorded only while “Remember and skip watched clips” is enabled. Existing history can be cleared in Settings.
-- Verified Facebook block history records the target profile, display name, time and, when available, the current Facebook account identifier. The identifier is obtained from the `c_user` value available on the Facebook page. Cookie contents and authentication tokens are not stored or sent to a developer server. Block history is local and is not included in Chrome Sync or diagnostic exports.
+- Verified Facebook block history records the target profile, display name, time and, when available, the current Facebook account identifier extracted from `c_user`. Full cookie strings, passwords and authentication tokens are not persisted or sent to a developer server. Block history is local and is not included in Chrome Sync or diagnostic exports.
 - Link collection for bulk downloads is off by default and exists only in the viewing tab when enabled. Disabling collection stops adding links.
 - The exported diagnostic report omits viewing URLs, authors, titles, account identifiers and free-form log messages. A library JSON export intentionally contains the saved library data you selected for export.
+- A full backup intentionally contains settings, collections, toolbar/PiP/audio preferences, watched IDs and block-history records, including their account identifiers. It excludes credentials, running playback sessions, download jobs, diagnostic logs and internal sync/device state. Backup import is restricted to the private extension page and never executes Facebook account actions. Imported history is stored separately and labeled as imported, not newly verified.
 
 ## Permissions and network requests
 
@@ -25,6 +26,8 @@ Downloads are sent to the verified media URL through Chrome's download manager. 
 New library additions are limited to 1,000 favorites, 500 skipped authors and 100 keywords. Existing data beyond these limits after an upgrade or merge is retained locally. The extension keeps up to 5,000 watched IDs, 200 verified block records, 50 download records and 50 recent activity events. Settings exposes library export/import, removal of saved items, viewing-history clearing and log clearing. Browser-managed downloads remain in your download folder until you remove them.
 
 The upgrade from Auto Next stores a local recovery copy of the previous collections. It is not uploaded. Removing the extension removes its local extension storage. To preserve data, export it before uninstalling or changing an unpacked extension's identity. To remove synchronized information as well, use Chrome's synchronization controls.
+
+Before applying a full backup, the extension keeps one local pre-restore copy and a pending restore record until the operation finishes or is cancelled. A later restore replaces the pre-restore copy. Imported history and recovery copies remain in local extension storage until overwritten where applicable or the extension is removed. Files you export remain under your control. Keep full backups private and do not attach them to public support reports.
 
 ## Support
 

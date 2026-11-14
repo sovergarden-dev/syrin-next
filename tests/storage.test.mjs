@@ -9,6 +9,130 @@ const deliver = async (target, snapshot) => {
   await target.window.SyrinStore.execute({ type: 'SN_SYNC_PULL' });
 };
 
+test('portable restore previews without writing, merges data and retains a recovery snapshot', async t => {
+  const source = await fixture({ files: [], settings: { autoNext: false, adSkip: true, language: 'vi', endOffset: 1.5 }, local: {
+    favorites: [{ id: 'fb:123', page: 'https://www.facebook.com/reel/123', title: 'Tiếng Việt', note: 'Giữ ghi chú 🎬', folder: 'Học', ts: 10 }],
+    blockedAuthors: [author('alice')], blockedKeywords: ['spoiler'], seenIds: ['fb:123'], userVolume: 0.6, hudMini: true,
+    fbBlockHistory: [{ operationId: 'source-operation', key: 'alice', profile: 'https://www.facebook.com/alice', name: 'Alice', account: '1000', at: 20, verified: true }],
+    authSecret: 'fixture-secret', favQueue: { active: true, sessionId: 'stale-session' }, syrinDeviceId: 'source-device'
+  } }); t.after(source.close);
+  const target = await fixture({ files: [], settings: { autoNext: true }, local: {
+    favorites: [{ id: 'fb:456', page: 'https://www.facebook.com/reel/456', title: 'Existing', note: 'Keep target note', ts: 5 }]
+  } }); t.after(target.close);
+  const exported = await source.window.SyrinStore.execute({ type: 'SN_BACKUP_EXPORT' });
+  assert.equal(exported.ok, true);
+  assert.equal(exported.backup.format, 1);
+  assert.equal(exported.backup.kind, 'full-backup');
+  assert.equal(JSON.stringify(exported.backup).includes('fixture-secret'), false);
+  assert.equal(JSON.stringify(exported.backup).includes('stale-session'), false);
+  assert.equal(JSON.stringify(exported.backup).includes('source-device'), false);
+  const before = structuredClone(target.local), writes = target.writes.length;
+  const preview = await target.window.SyrinStore.execute({ type: 'SN_BACKUP_PREVIEW', backup: exported.backup });
+  assert.equal(preview.ok, true);
+  assert.equal(preview.counts.favorites, 1);
+  assert.equal(preview.counts.blockHistory, 1);
+  assert.deepEqual(target.local, before);
+  assert.equal(target.writes.length, writes);
+  const restored = await target.window.SyrinStore.execute({ type: 'SN_BACKUP_RESTORE', backup: exported.backup });
+  assert.equal(restored.ok, true);
+  assert.equal(target.sync.autoNext, false);
+  assert.equal(target.sync.endOffset, 1.5);
+  assert.equal(target.local.userVolume, 0.6);
+  assert.equal(target.local.hudMini, true);
+  assert.equal(target.local.favorites.find(item => item.id === 'fb:123').note, 'Giữ ghi chú 🎬');
+  assert.equal(target.local.favorites.find(item => item.id === 'fb:456').note, 'Keep target note');
+  assert.deepEqual(target.local.blockedAuthors.map(item => item.key), ['fb:alice']);
+  assert.deepEqual(target.local.blockedKeywords, ['spoiler']);
+  assert.deepEqual(target.local.seenIds, ['fb:123']);
+  assert.equal(target.local.fbImportedBlockHistory[0].verified, false);
+  assert.equal(target.local.fbImportedBlockHistory[0].imported, true);
+  assert.equal(target.local.fbImportedBlockHistory[0].account, '1000');
+  assert.equal(target.local.fbBlockHistory, undefined);
+  const recovery = await target.window.SyrinStore.execute({ type: 'SN_BACKUP_RECOVERY' });
+  assert.equal(recovery.backup.settings.autoNext, true);
+  assert.deepEqual(Array.from(recovery.backup.collections.favorites, item => item.id), ['fb:456']);
+  assert.equal(target.local.syrinRestorePending, null);
+  assert.deepEqual(target.fetches, []);
+  assert.equal(target.messages.some(message => message.type.startsWith('SN_FB_')), false);
+});
+
+test('invalid portable backups cannot mutate settings, collections or recovery data', async t => {
+  const f = await fixture({ files: [], local: { favorites: [{ id: 'fb:123', page: 'https://www.facebook.com/reel/123', title: 'Keep', ts: 1 }] } }); t.after(f.close);
+  const exported = await f.window.SyrinStore.execute({ type: 'SN_BACKUP_EXPORT' });
+  assert.equal(exported.ok, true);
+  const invalid = [
+    { ...structuredClone(exported.backup), format: 99 },
+    { ...structuredClone(exported.backup), settings: { autoNext: 'false' } },
+    { ...structuredClone(exported.backup), collections: { ...exported.backup.collections, favorites: [{ id: 'fb:bad', page: 'javascript:alert(1)' }] } },
+    { ...structuredClone(exported.backup), blockHistory: [{ profile: 'https://example.test/alice', key: 'alice' }] },
+    { ...structuredClone(exported.backup), blockHistory: [null] }
+  ];
+  const local = structuredClone(f.local), settings = structuredClone(f.sync), writes = f.writes.length;
+  for (const backup of invalid) {
+    assert.equal((await f.window.SyrinStore.execute({ type: 'SN_BACKUP_PREVIEW', backup })).ok, false);
+    assert.equal((await f.window.SyrinStore.execute({ type: 'SN_BACKUP_RESTORE', backup })).ok, false);
+  }
+  assert.deepEqual(f.local, local);
+  assert.deepEqual(f.sync, settings);
+  assert.equal(f.writes.length, writes);
+});
+
+for (const recoveryAction of ['resume', 'cancel']) test(`an interrupted portable restore can ${recoveryAction} without losing prior data`, async t => {
+  const source = await fixture({ files: [], settings: { autoNext: false }, local: { blockedAuthors: [author('alice')] } }); t.after(source.close);
+  const target = await fixture({ files: [], settings: { autoNext: true }, local: { blockedAuthors: [author('bob')] } }); t.after(target.close);
+  const exported = await source.window.SyrinStore.execute({ type: 'SN_BACKUP_EXPORT' });
+  assert.equal(exported.ok, true);
+  const set = target.window.chrome.storage.sync.set;
+  target.window.chrome.storage.sync.set = async values => { await set(values); if ('autoNext' in values) throw new Error('simulated interruption after settings write'); };
+  const interrupted = await target.window.SyrinStore.execute({ type: 'SN_BACKUP_RESTORE', backup: exported.backup });
+  assert.equal(interrupted.ok, false);
+  assert.equal(interrupted.error, 'restore-pending');
+  assert.deepEqual(target.local.blockedAuthors.map(item => item.key), ['fb:bob']);
+  target.window.chrome.storage.sync.set = set;
+  await target.load('storage.js');
+  if (recoveryAction === 'resume') {
+    await target.window.SyrinStore.migrate();
+    assert.deepEqual(target.local.blockedAuthors.map(item => item.key).sort(), ['fb:alice', 'fb:bob']);
+    assert.equal(target.sync.autoNext, false);
+  } else {
+    assert.equal((await target.window.SyrinStore.execute({ type: 'SN_BACKUP_CANCEL' })).ok, true);
+    assert.deepEqual(target.local.blockedAuthors.map(item => item.key), ['fb:bob']);
+    assert.equal(target.sync.autoNext, true);
+  }
+  assert.equal(!!target.local.syrinRestorePending, false);
+  const recovery = await target.window.SyrinStore.execute({ type: 'SN_BACKUP_RECOVERY' });
+  assert.equal(recovery.backup.settings.autoNext, true);
+  assert.deepEqual(Array.from(recovery.backup.collections.blockedAuthors, item => item.key), ['fb:bob']);
+});
+
+test('restoring preferences never grants access to an optional platform', async t => {
+  const source = await fixture({ files: [], settings: { youtube: true } }); t.after(source.close);
+  const target = await fixture({ files: [] }); t.after(target.close);
+  const exported = await source.window.SyrinStore.execute({ type: 'SN_BACKUP_EXPORT' });
+  assert.equal(exported.ok, true);
+  target.window.chrome.permissions.contains = async () => false;
+  target.window.chrome.permissions.request = async () => { throw new Error('Restore cannot request permission'); };
+  const preview = await target.window.SyrinStore.execute({ type: 'SN_BACKUP_PREVIEW', backup: exported.backup });
+  assert.deepEqual(Array.from(preview.permissionsNeeded), ['youtube']);
+  assert.equal((await target.window.SyrinStore.execute({ type: 'SN_BACKUP_RESTORE', backup: exported.backup })).ok, true);
+  assert.equal(target.sync.youtube, false);
+});
+
+test('a pending settings restore cannot discard a newly confirmed Facebook block record', async t => {
+  const f = await fixture({ files: [], settings: { autoNext: true }, local: { blockedAuthors: [author('bob')] } }); t.after(f.close);
+  const exported = await f.window.SyrinStore.execute({ type: 'SN_BACKUP_EXPORT' });
+  exported.backup.settings.autoNext = false;
+  const set = f.window.chrome.storage.sync.set;
+  f.window.chrome.storage.sync.set = async values => { if ('autoNext' in values) throw new Error('Settings write unavailable'); return set(values); };
+  assert.equal((await f.window.SyrinStore.execute({ type: 'SN_BACKUP_RESTORE', backup: exported.backup })).error, 'restore-pending');
+  const result = await f.window.SyrinStore.execute({ type: 'SN_BLOCK_RECORD', entry: { operationId: 'confirmed-during-restore', key: 'alice', profile: 'https://www.facebook.com/alice', name: 'Alice', account: '1000', verified: true } });
+  assert.equal(result.ok, true);
+  assert.equal(f.local.fbBlockHistory[0].operationId, 'confirmed-during-restore');
+  assert.equal(f.local.fbBlockHistory[0].verified, true);
+  assert.deepEqual(f.local.blockedAuthors.map(item => item.key), ['fb:bob']);
+  assert.equal(!!f.local.syrinRestorePending, true);
+});
+
 test('upgrade preserves legacy favorites and creates a recoverable local backup', async t => {
   const favorite = { id: 'fb:123', page: 'https://www.facebook.com/reel/123', title: 'Saved clip', note: 'Keep this', folder: 'Learning' };
   const f = await fixture({ files: [], local: { favorites: [favorite], blockedAuthors: [author('alice')], seenIds: ['fb:123'] } }); t.after(f.close);

@@ -8,6 +8,7 @@
 - Add a dedicated bilingual settings/library page, timed auto-next suspension, previous-clip control and redacted diagnostic exports.
 - Add regression tests, isolated Chromium extension tests with failure traces, explicit runtime packaging and release guards.
 - Add MIT licensing and a pinned identity for the separate unpacked beta package.
+- Add versioned local backups with import preview, retained pre-restore copies and resumable or cancellable interrupted restores; imported block history remains separate from native confirmations.
 
 ### Changed
 

@@ -35,6 +35,32 @@ function worker({ permission = true, initialState = 'in_progress', origins = [] 
 
 const request = { type: 'AUTONEXT_DOWNLOAD', url: 'https://video.fbcdn.net/clip.mp4', clipId: 'fb:123', title: 'The requested clip', filename: 'SyrinNext/clip.mp4', page: 'https://www.facebook.com/reel/123' };
 
+test('full backup commands are restricted to the private extension page', async () => {
+  const f = worker();
+  assert.equal((await f.send({ type: 'SN_BACKUP_EXPORT' })).error, 'extension-page-required');
+  const sender = { id: 'fixture-extension', url: 'chrome-extension://fixture-extension/options.html', frameId: 0 };
+  const exported = await f.send({ type: 'SN_BACKUP_EXPORT' }, sender);
+  assert.equal(exported.ok, true);
+  assert.equal(exported.backup.kind, 'full-backup');
+  assert.equal((await f.send({ type: 'SN_BACKUP_RESTORE', backup: exported.backup })).error, 'extension-page-required');
+  assert.equal(f.local.syrinRestoreRecovery, undefined);
+});
+
+test('browser startup completes an interrupted settings restore', async () => {
+  const f = worker();
+  const sender = { id: 'fixture-extension', url: 'chrome-extension://fixture-extension/options.html', frameId: 0 };
+  await f.chrome.storage.sync.set({ autoNext: true });
+  const exported = await f.send({ type: 'SN_BACKUP_EXPORT' }, sender);
+  exported.backup.settings.autoNext = false;
+  const set = f.chrome.storage.sync.set;
+  f.chrome.storage.sync.set = async values => { if ('autoNext' in values) throw new Error('write interrupted'); return set(values); };
+  assert.equal((await f.send({ type: 'SN_BACKUP_RESTORE', backup: exported.backup }, sender)).error, 'restore-pending');
+  f.chrome.storage.sync.set = set;
+  await f.chrome.runtime.onStartup.listeners[0]();
+  assert.equal((await f.chrome.storage.sync.get('autoNext')).autoNext, false);
+  assert.equal(f.local.syrinRestorePending, null);
+});
+
 test('retired remote subscriptions cannot fetch an arbitrary origin', async () => {
   const f = worker({ origins: ['https://www.facebook.com/*', 'https://www.youtube.com/*', 'https://lists.example.test/*'] });
   const saved = { key: 'fb:alice', author: 'Alice', platform: 'facebook', ts: 1 };

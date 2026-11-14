@@ -227,8 +227,134 @@
     return saveCollections(data, update);
   }
 
+  const preferenceKeys = ['hudMini', 'userVolume', 'userUnmuted', 'favLoop', 'pipSize', 'hudPos', ...Object.keys(SyrinNext.platforms).map(site => `hudPos_${site}`)];
+  function snapshot(sync, local) {
+    return {
+      product: 'Syrin Next', kind: 'full-backup', format: 1, createdAt: new Date().toISOString(),
+      settings: Object.fromEntries(Object.entries(SyrinNext.defaults).map(([key, value]) => [key, sync[key] ?? value])),
+      collections: Object.fromEntries(Object.keys(fields).map(key => [key, local[key] || []])),
+      favoriteIds: [...new Set([...(local.favoriteIds || []), ...(local.favorites || []).map(item => item.id)])],
+      preferences: Object.fromEntries(preferenceKeys.filter(key => key in local).map(key => [key, local[key]])),
+      seenIds: local.seenIds || [], blockHistory: [...(local.fbBlockHistory || []), ...(local.fbImportedBlockHistory || [])]
+    };
+  }
+  function parseBackup(input) {
+    const object = value => value && typeof value === 'object' && !Array.isArray(value);
+    const ids = (values, predicate) => Array.isArray(values) && values.every(value => typeof value === 'string' && value.length > 0 && value.length <= 200 && predicate(value));
+    if (!object(input) || utf8(JSON.stringify(input)) > SyrinNext.backupLimit || input.product !== 'Syrin Next' || input.kind !== 'full-backup' || input.format !== 1 || typeof input.createdAt !== 'string' || !Number.isFinite(Date.parse(input.createdAt))) return null;
+    if (!object(input.settings) || !object(input.collections) || !object(input.preferences)) return null;
+    const config = { ...SyrinNext.defaults };
+    for (const [key, value] of Object.entries(input.settings)) {
+      if (!Object.hasOwn(config, key) || typeof value !== typeof config[key]) return null;
+      if (SyrinNext.bytes(key, value) > 8192) return null;
+      const range = SyrinNext.settingRanges[key];
+      if (typeof value === 'number' && (!Number.isFinite(value) || (range && (value < range[0] || value > range[1] || Math.abs(value / range[2] - Math.round(value / range[2])) > 1e-8)))) return null;
+      if (key === 'language' && !['auto', 'en', 'vi'].includes(value)) return null;
+      if (key === 'playbackRate' && (value < .0625 || value > 16)) return null;
+      config[key] = value;
+    }
+    const collectionData = {};
+    if (Object.keys(input.collections).some(key => !Object.hasOwn(fields, key))) return null;
+    for (const [collection, [key]] of Object.entries(fields)) {
+      if (!Array.isArray(input.collections[collection])) return null;
+      const values = input.collections[collection].map(item => validate(collection, item));
+      if (values.some(item => !item) || new Set(values.map(item => key ? item[key] : item)).size !== values.length) return null;
+      collectionData[collection] = values;
+    }
+    if (!ids(input.favoriteIds, id => /^(fb|tt|yt|ig|x):\S+$/.test(id)) || !ids(input.seenIds, () => true)) return null;
+    const preferences = {};
+    for (const [key, value] of Object.entries(input.preferences)) {
+      if (!preferenceKeys.includes(key)) return null;
+      if (['hudMini', 'favLoop'].includes(key) && typeof value !== 'boolean') return null;
+      if (key === 'userUnmuted' && value !== null && typeof value !== 'boolean') return null;
+      if (key === 'userVolume' && value !== null && (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1)) return null;
+      if (key === 'pipSize' && (!object(value) || !['w', 'h'].every(field => Number.isFinite(value[field]) && value[field] > 120))) return null;
+      if (key.startsWith('hudPos') && value !== null && (!object(value) || !['left', 'top'].every(field => Number.isFinite(value[field])) || Object.keys(value).some(field => !['left', 'top', 'ax', 'ay'].includes(field) || !Number.isFinite(value[field])))) return null;
+      preferences[key] = key === 'pipSize' ? { w: value.w, h: value.h } : value;
+    }
+    if (!Array.isArray(input.blockHistory)) return null;
+    const history = [];
+    for (const entry of input.blockHistory) {
+      if (!object(entry)) return null;
+      const profile = SyrinNext.facebookProfile(entry?.profile);
+      if (!profile || entry.key !== profile.key || typeof entry.operationId !== 'string' || !entry.operationId || entry.operationId.length > 80 || typeof entry.name !== 'string' || entry.name.length > 300 || !Number.isFinite(entry.at) || entry.at < 0 || (entry.account != null && !/^\d{1,25}$/.test(entry.account))) return null;
+      history.push({ operationId: entry.operationId, key: profile.key, profile: profile.url, name: entry.name, account: entry.account || null, at: entry.at, verified: false, imported: true });
+    }
+    if (new Set(history.map(entry => entry.operationId)).size !== history.length) return null;
+    return { product: 'Syrin Next', kind: 'full-backup', format: 1, createdAt: input.createdAt, settings: config, collections: collectionData, favoriteIds: [...new Set(input.favoriteIds)], seenIds: [...new Set(input.seenIds)], preferences, blockHistory: history };
+  }
+  async function restoreConfig(config) {
+    const values = { ...config }, permissionsNeeded = [];
+    for (const site of Object.keys(SyrinNext.platforms)) {
+      if (site !== 'facebook' && values[site] && !await chrome.permissions.contains({ origins: SyrinNext.origins(site) })) { values[site] = false; permissionsNeeded.push(site); }
+    }
+    return { values, permissionsNeeded };
+  }
+  function mergeBackup(local, backup) {
+    const update = { ...backup.preferences };
+    for (const [collection, [key]] of Object.entries(fields)) {
+      const map = new Map((local[collection] || []).map(item => [key ? item[key] : item, item]));
+      for (const item of backup.collections[collection]) if (!map.has(key ? item[key] : item)) map.set(key ? item[key] : item, item);
+      update[collection] = [...map.values()];
+    }
+    update.favoriteIds = [...new Set([...(local.favoriteIds || []), ...backup.favoriteIds, ...update.favorites.map(item => item.id)])];
+    update.seenIds = [...new Set([...(local.seenIds || []), ...backup.seenIds])];
+    const confirmed = new Set((local.fbBlockHistory || []).map(entry => entry.operationId));
+    const history = new Map((local.fbImportedBlockHistory || []).map(entry => [entry.operationId, entry]));
+    for (const entry of backup.blockHistory) if (!confirmed.has(entry.operationId) && !history.has(entry.operationId)) history.set(entry.operationId, entry);
+    update.fbImportedBlockHistory = [...history.values()];
+    return update;
+  }
+  async function finishRestore() {
+    const pending = await chrome.storage.local.get('syrinRestorePending');
+    if (!pending.syrinRestorePending) return { ok: true };
+    const local = await chrome.storage.local.get(null);
+    const backup = parseBackup(local.syrinRestorePending);
+    if (!backup) return { ok: false, error: 'invalid-backup' };
+    try {
+      const config = await restoreConfig(backup.settings);
+      await chrome.storage.sync.set(config.values);
+      const result = await saveCollections(local, { ...mergeBackup(local, backup), syrinRestorePending: null });
+      return { ...result, permissionsNeeded: config.permissionsNeeded };
+    } catch { return { ok: false, error: 'restore-pending' }; }
+  }
+  async function backupCommand(message) {
+    if (message.type === 'SN_BACKUP_RECOVERY') {
+      const { syrinRestoreRecovery } = await chrome.storage.local.get('syrinRestoreRecovery');
+      return syrinRestoreRecovery ? { ok: true, backup: syrinRestoreRecovery } : { ok: false, error: 'no-recovery' };
+    }
+    if (message.type === 'SN_BACKUP_RETRY') return finishRestore();
+    const local = await chrome.storage.local.get(null);
+    if (message.type === 'SN_BACKUP_CANCEL') {
+      if (!local.syrinRestorePending) return { ok: true };
+      if (!local.syrinRestoreRecovery) return { ok: false, error: 'recovery-unavailable' };
+      try {
+        const config = await restoreConfig(local.syrinRestoreRecovery.settings);
+        await chrome.storage.sync.set(config.values);
+        await chrome.storage.local.remove('syrinRestorePending');
+        return { ok: true };
+      } catch { return { ok: false, error: 'restore-pending' }; }
+    }
+    if (message.type === 'SN_BACKUP_EXPORT') {
+      const backup = snapshot(await chrome.storage.sync.get(SyrinNext.defaults), local);
+      return utf8(JSON.stringify(backup)) <= SyrinNext.backupLimit ? { ok: true, backup } : { ok: false, error: 'backup-too-large' };
+    }
+    const backup = parseBackup(message.backup);
+    if (!backup) return { ok: false, error: 'invalid-backup' };
+    const config = await restoreConfig(backup.settings);
+    if (message.type === 'SN_BACKUP_PREVIEW') return { ok: true, createdAt: backup.createdAt, counts: { favorites: backup.collections.favorites.length, authors: backup.collections.blockedAuthors.length, keywords: backup.collections.blockedKeywords.length, blockHistory: backup.blockHistory.length, seen: backup.seenIds.length }, permissionsNeeded: config.permissionsNeeded };
+    if (message.type !== 'SN_BACKUP_RESTORE') return { ok: false, error: 'unknown-operation' };
+    if (local.syrinRestorePending) return { ok: false, error: 'restore-pending' };
+    const recovery = snapshot(await chrome.storage.sync.get(SyrinNext.defaults), local);
+    if (!parseBackup(recovery)) return { ok: false, error: 'recovery-unavailable' };
+    await chrome.storage.local.set({ syrinRestoreRecovery: recovery, syrinRestorePending: backup });
+    await migrate();
+    return finishRestore();
+  }
+
   function execute(message) {
     return enqueue(async () => {
+      if (message.type?.startsWith('SN_BACKUP_')) return backupCommand(message);
       await migrate();
       if (message.type === 'SN_BLOCK_RECORD') {
         const entry = message.entry;
@@ -240,6 +366,8 @@
         await chrome.storage.local.set({ fbBlockHistory: [...stored.fbBlockHistory, record].slice(-200) });
         return { ok: true };
       }
+      const recovery = await finishRestore();
+      if (!recovery.ok) return recovery;
       if (message.type === 'SN_COLLECTION_EDIT') return edit(message);
       if (message.type === 'SN_LIBRARY_IMPORT') return importLibrary(message.collections);
       if (message.type === 'SN_SYNC_PULL') { await pull(); return { ok: true }; }
@@ -247,7 +375,7 @@
       return { ok: false, error: 'unknown-operation' };
     });
   }
-  globalThis.SyrinStore = Object.freeze({ migrate: () => enqueue(migrate), execute, onChanged: (changes, area) => {
+  globalThis.SyrinStore = Object.freeze({ migrate: () => enqueue(async () => { await migrate(); return finishRestore(); }), execute, onChanged: (changes, area) => {
     if (area === 'sync' && Object.keys(changes).some(key => key === headKey || key.startsWith(prefix) || ['blockedSync', 'blockedKw', 'favIds'].includes(key))) return enqueue(pull);
     return Promise.resolve();
   } });

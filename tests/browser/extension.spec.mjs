@@ -29,7 +29,10 @@ test.beforeEach(async () => {
   phases = [];
   context = null; extension = null;
   scratch = await mkdtemp(path.join(tmpdir(), 'syrin-next-browser-'));
-  const profilePath = path.join(scratch, 'profile');
+  await openFixture(path.join(scratch, 'profile'));
+});
+
+async function openFixture(profilePath) {
   context = await phase('launch fresh Chromium profile', () => chromium.launchPersistentContext(profilePath, { channel: 'chromium', headless: true, ignoreDefaultArgs: ['--disable-extensions'], viewport: { width: 1280, height: 900 }, args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`] }));
   const manager = context.pages()[0] || await context.newPage();
   await phase('enable and verify unpacked extension', async () => {
@@ -62,17 +65,22 @@ test.beforeEach(async () => {
   });
   await extension.evaluate(() => chrome.storage.sync.set({ language: 'vi' }));
   await manager.bringToFront();
-});
+}
 
-test.afterEach(async ({}, info) => {
-  try {
-    await phase('request shutdown without depending on worker debugging', async () => {
+async function closeFixture() {
+  await phase('request shutdown without depending on worker debugging', async () => {
       let timer;
       try {
         await Promise.race([extension?.evaluate(() => chrome.storage.sync.set({ enabled: false })).catch(() => {}), new Promise(resolve => { timer = setTimeout(resolve, 2000); })]);
       } finally { clearTimeout(timer); }
-    });
-    await phase('close owned context independently of worker state', () => context?.close());
+  });
+  await phase('close owned context independently of worker state', () => context?.close());
+  context = null; extension = null;
+}
+
+test.afterEach(async ({}, info) => {
+  try {
+    await closeFixture();
   } finally {
     const resolved = path.resolve(scratch || '.');
     if (scratch && path.dirname(resolved) === path.resolve(tmpdir()) && path.basename(resolved).startsWith('syrin-next-browser-')) await rm(resolved, { recursive: true, force: true });
@@ -96,6 +104,7 @@ test('settings and popup render the Syrin Next identity in both languages', asyn
   await page.screenshot({ path: 'test-results/settings-en.png', fullPage: true });
   await page.locator('#language').selectOption('vi');
   await expect(page.getByRole('heading', { name: 'Cài đặt Syrin Next' })).toBeVisible();
+  await expect(page.locator('#help')).toHaveAttribute('href', 'help.html#vi');
   await expect(page.locator('[data-settings="viewing"] input')).toHaveCount(4);
   await expect(page.locator('#autoPip')).toHaveCount(0);
   await expect(page.locator('#holdFast')).not.toBeVisible();
@@ -202,6 +211,67 @@ test('real Chrome storage preserves legacy records and accepts chunked long-ID s
   expect(result.backupNote).toBe('Keep this note');
   expect(result.chunks.length).toBeGreaterThan(1);
   expect(Math.max(...result.chunks)).toBeLessThanOrEqual(8192);
+});
+
+test('a full backup moves to a fresh profile only after preview confirmation and retains recovery data', async () => {
+  test.setTimeout(90000);
+  await extension.evaluate(async () => {
+    await chrome.storage.sync.set({ autoNext: false, endOffset: 1.5, language: 'vi' });
+    await chrome.storage.local.set({ favorites: [{ id: 'fb:123', page: 'https://www.facebook.com/reel/123', title: 'Mục từ bản sao', note: 'Ghi chú tiếng Việt 🎬', ts: 10 }], userVolume: 0.6, fbBlockHistory: [{ operationId: 'fixture-history', key: 'alice', profile: 'https://www.facebook.com/alice', name: 'Alice', at: 20, account: '1000', verified: true }] });
+  });
+  const source = context.pages()[0];
+  await source.goto(`chrome-extension://${extensionId}/options.html#data`);
+  const downloadEvent = source.waitForEvent('download');
+  await source.locator('#export-full-backup').click();
+  const download = await downloadEvent;
+  const backupPath = path.join(scratch, 'portable.json');
+  await download.saveAs(backupPath);
+  const saved = JSON.parse(await readFile(backupPath, 'utf8'));
+  expect(saved).toMatchObject({ product: 'Syrin Next', kind: 'full-backup', format: 1, settings: { autoNext: false } });
+  await phase('close the source profile before restoring into a fresh profile', closeFixture);
+  await openFixture(path.join(scratch, 'restore-target'));
+  await extension.evaluate(() => chrome.storage.local.set({ favorites: [{ id: 'fb:456', page: 'https://www.facebook.com/reel/456', title: 'Mục đang có', note: 'Giữ nguyên', ts: 5 }] }));
+  const target = context.pages()[0];
+  await target.goto(`chrome-extension://${extensionId}/options.html#data`);
+  await target.locator('#full-backup-file').setInputFiles(backupPath);
+  await expect(target.locator('#restore-preview')).toBeVisible();
+  await expect(target.locator('#restore-summary')).toContainText('1 yêu thích');
+  await expect(target.locator('#cancel-restore')).toBeFocused();
+  expect(await extension.evaluate(async () => (await chrome.storage.sync.get('autoNext')).autoNext)).toBe(true);
+  await target.locator('#language').selectOption('en');
+  await expect(target.locator('#restore-summary')).toContainText('1 favorites');
+  await expect(target.locator('#restore-preview')).toBeVisible();
+  await target.locator('#language').selectOption('vi');
+  await expect(target.locator('#restore-summary')).toContainText('1 yêu thích');
+  await target.locator('#cancel-restore').click();
+  await expect(target.locator('#restore-preview')).toBeHidden();
+  expect(await extension.evaluate(async () => (await chrome.storage.local.get('favorites')).favorites.map(item => item.id))).toEqual(['fb:456']);
+  await target.locator('#full-backup-file').setInputFiles({ name: 'unsupported.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...saved, format: 99 })) });
+  await expect(target.locator('#notice')).toContainText('File không phải bản sao đầy đủ');
+  await expect(target.locator('#restore-preview')).toBeHidden();
+  await target.locator('#import-file').setInputFiles(backupPath);
+  await expect(target.locator('#restore-preview')).toBeVisible();
+  await expect(target.locator('#notice')).toHaveText('');
+  await target.screenshot({ path: 'test-results/restore-preview-vi.png', fullPage: true });
+  await target.locator('#apply-restore').click();
+  await expect(target.locator('#notice')).toContainText('Đã khôi phục');
+  const restored = await extension.evaluate(async () => ({ sync: await chrome.storage.sync.get(['autoNext', 'endOffset']), local: await chrome.storage.local.get(['favorites', 'userVolume', 'fbBlockHistory', 'fbImportedBlockHistory']) }));
+  expect(restored.sync).toEqual({ autoNext: false, endOffset: 1.5 });
+  expect(restored.local.favorites.map(item => [item.id, item.note])).toEqual([['fb:456', 'Giữ nguyên'], ['fb:123', 'Ghi chú tiếng Việt 🎬']]);
+  expect(restored.local.userVolume).toBe(0.6);
+  expect(restored.local.fbBlockHistory).toBeUndefined();
+  expect(restored.local.fbImportedBlockHistory).toHaveLength(1);
+  expect(restored.local.fbImportedBlockHistory[0]).toMatchObject({ verified: false, imported: true, account: '1000' });
+  await target.getByRole('link', { name: 'Nhật ký chặn Facebook', exact: true }).click();
+  await expect(target.locator('#block-history')).toContainText('Lịch sử nhập lại');
+  await target.getByRole('link', { name: 'Dữ liệu & chẩn đoán', exact: true }).click();
+  const recoveryEvent = target.waitForEvent('download');
+  await target.locator('#export-restore-recovery').click();
+  const recoveryPath = path.join(scratch, 'recovery.json');
+  await (await recoveryEvent).saveAs(recoveryPath);
+  const recovery = JSON.parse(await readFile(recoveryPath, 'utf8'));
+  expect(recovery.settings.autoNext).toBe(true);
+  expect(recovery.collections.favorites.map(item => item.id)).toEqual(['fb:456']);
 });
 
 test('private library editing, reordering and playback stay in the extension page', async () => {

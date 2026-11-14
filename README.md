@@ -25,9 +25,11 @@ Sau khi cập nhật mã nguồn, bấm **Reload** cho Syrin Next trong `chrome:
 - Nút chặn mở hồ sơ tác giả trong tab riêng và đưa đến hộp xác nhận gốc của Facebook. Bạn kiểm tra tên rồi xác nhận ở đó. Nhật ký chỉ ghi khi Facebook báo chặn thành công; nếu chưa xác minh được, tiện ích thông báo rõ.
 - “Bỏ qua tác giả” là bộ lọc riêng của tiện ích. Nó không thay đổi danh sách chặn Facebook. Quản lý/bỏ chặn tài khoản bằng trang cài đặt của Facebook.
 - PiP theo video mới, kể cả khi bật chế độ giảm tác vụ phụ. Phát nền có thể bật riêng và được gỡ khi tắt tiện ích hoặc rời trang phù hợp.
+- PiP được mở bằng nút Phát nổi; tiện ích không tự mở cửa sổ khi đổi tab.
 - Tải clip hiện tại khi tìm được nguồn đúng clip, gồm định dạng progressive mới của Facebook. Nếu nguồn chưa được trang cung cấp, mở riêng Reel rồi thử lại. Quyền tải là tùy chọn; trạng thái tải được lấy từ Chrome.
 - Yêu thích, ghi chú, thư mục, playlist, lọc và tải hàng loạt vẫn có trong công cụ nâng cao. Thu thập link tải mặc định tắt; không chạy việc này chỉ vì bạn đang lướt video.
 - Các nhóm nâng cao, thư viện và nền tảng thử nghiệm được thu gọn. Đăng ký danh sách từ URL đã ngừng hoạt động; danh sách từng nhập vẫn được giữ và có thể quản lý bằng JSON.
+- Sao lưu cục bộ gồm cài đặt, thư viện, tùy chọn hiển thị/âm lượng, lịch sử đã xem và nhật ký chặn. Có xem trước khi nhập, giữ bản trước khôi phục và tiếp tục hoặc hủy lần khôi phục bị gián đoạn.
 
 Việc tải hoàn tất không đồng nghĩa tiện ích đã kiểm chứng độc lập toàn bộ hình và tiếng. PiP/phát nền phụ thuộc khả năng và chính sách của trình duyệt. Đổi tab, đổi cửa sổ và thu nhỏ cửa sổ là các tình huống kiểm thử khác nhau.
 
@@ -42,6 +44,10 @@ Gói beta mới có định danh cố định riêng; không dùng nó để ghi
 Syrin Next giữ dữ liệu cũ và tạo bản sao nâng cấp cục bộ. Thư viện ghi tuần tự và gộp thay đổi theo từng mục; dấu xóa được giữ lại để bản dữ liệu cũ không khôi phục mục đã bỏ. Chỉ áp dụng bản dữ liệu đã nhận đủ. Nếu vượt dung lượng hoặc ghi đồng bộ thất bại, dữ liệu vẫn ở máy và Cài đặt hiển thị trạng thái đó. Lưu vào Chrome Sync chưa bảo đảm máy khác đã nhận được dữ liệu. Các máy cần cùng nâng cấp; Auto Next cũ và bản phát triển dùng giao thức trước không đọc được bản dữ liệu mới.
 
 Đọc [quyền riêng tư](PRIVACY.md). Bản chẩn đoán mặc định không chứa URL xem, tác giả, tiêu đề, mã tài khoản hay nội dung thông báo tự do.
+
+Trong **Dữ liệu & chẩn đoán**, chọn **Xuất bản sao đầy đủ** để giữ dữ liệu trước khi chuyển bản cài. Nhập bản sao thay cài đặt và gộp danh sách, giữ mục đã có trên máy. Nhật ký nhập lại được đánh dấu riêng và không thực hiện chặn/bỏ chặn Facebook. Giới hạn file là 2 MB; quyền trình duyệt và file video đã tải không chuyển theo. Tải lại các tab video sau khi khôi phục.
+
+[Hướng dẫn nhanh](help.html#vi) giải thích các nút và cách báo lỗi. File sao lưu chứa dữ liệu riêng tư; chỉ gửi bản chẩn đoán đã xem lại khi báo lỗi.
 
 ## Phát triển và kiểm chứng
 

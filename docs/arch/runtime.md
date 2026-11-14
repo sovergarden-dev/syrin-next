@@ -14,6 +14,7 @@ Product scope: [Facebook-first viewing and control](../biz/product.md).
 - `library.js`: private extension-page library management, notes, folders, ordering, source-tab selection and playlist controls.
 - `background.js`: permission registration, owned profile-block tabs and playlist navigation, Chrome downloads and events, reversible MAIN-world visibility handling, status badges and message boundaries.
 - `storage.js`: serialized collection edits, legacy migration and chunked Chrome Sync snapshots.
+- Portable backups are handled by the same serialized store, with format validation before writes and extension-page-only message entry points.
 - `ui.js`, `theme.css`, `hud.css`: bilingual interface helpers, confirmation UI and scoped styles.
 - `popup.*`, `options.*`: quick controls and a dedicated management page.
 
@@ -22,6 +23,8 @@ Product scope: [Facebook-first viewing and control](../biz/product.md).
 One navigation owns a generation token. Turning automation off or taking a native-block hold invalidates its remaining strategies. The original snapshot is reused across fallback attempts. Active video identity is selected from connected video elements; DOM mutation observation is scoped to active supported pages. User pause, typing and native-account actions take precedence over automatic navigation.
 
 End-of-clip automation and sponsored-Reel skipping have independent gates. Master disable and timed suspension gate both. An ad-only session preserves ordinary video looping and exposes an AD badge. Changing the relevant navigation settings invalidates pending strategies, and resuming suspension schedules an ad check for the current clip.
+
+An additional observer follows only the active Reel container and coalesces label/text/visibility mutations into an ad check. It reconnects when the container changes and disconnects when the feature or relevant page is inactive. The existing startup checks remain as bounded initial coverage; no document-wide ad polling loop is added.
 
 Lack of media progress for ten seconds changes the status to waiting; it does not request navigation. Playback progress clears that status. End-of-clip events and explicitly enabled content filters still control automatic transitions, and manual Next remains available.
 
@@ -36,6 +39,8 @@ A download keeps its original clip ID, title, page and filename. Receiving a dow
 Facebook source resolution accepts legacy delivery fields and the newer ID-bound `progressive_urls` records. Failed entries are excluded and an available HD progressive entry is preferred. If the current DOM has no verified source, the user is directed to open the individual Reel; unrelated media resources are never used as a replacement.
 
 Document PiP retains the previous capture until the replacement video has media data and a live video track. A newly captured stream can initially contain no tracks; it remains pending until a track arrives instead of closing PiP or repeatedly replacing that stream. An ended capture is reattached; source-object identity is included in handoff detection. The settings page uses native disclosure sections, with one reveal helper for navigation links and toolbar deep links.
+
+PiP starts only through a manual action. Automatic entry on tab visibility or media-session events is retired; a stored legacy auto-PiP setting is inert. Playlist, bulk-download and advanced-filter expansion is frozen during the Facebook beta; existing data and optional controls remain.
 
 Remote URL subscriptions have no runtime entry point. Existing lists and legacy settings are not erased; only host grants outside the supported platform set are retired. Optional host declarations are limited to the supported platforms.
 
@@ -53,6 +58,14 @@ Wire version 2 deduplicates device identifiers, splits snapshots below Chrome's 
 
 Membership edits and incoming merges atomically persist a pending-publication marker with the local collection and revision records when publication is needed. The next store read resumes that publication if the worker stopped before writing to Chrome Sync. A rejected sync write retains the local state for an explicit retry.
 
-Capacity/write failures retain local data and expose a local-only state, including when retained deletion history exhausts the payload budget. Deletion history is not silently pruned. Legacy merges also retain entries beyond the sync capacity. A successful Chrome storage write does not establish that another device has received it; the settings page states only that it was saved to Chrome Sync. Real multi-device cloud transport remains a separate beta check.
+Capacity/write failures retain local data and expose a local-only state, including when retained deletion history exhausts the payload budget. Deletion history is not silently pruned. Legacy merges also retain entries beyond the sync capacity. A successful Chrome storage write does not establish that another device has received it; the settings page states only that it was saved to Chrome Sync. The owner deferred actual Google cloud verification on 2026-11-14.
+
+## Portable local backups
+
+Format 1 identifies the product and `full-backup` kind, creation time, supported settings, collections, favorite membership, portable preferences, watched IDs and block history. Unknown runtime state, credentials, permissions, jobs, logs and sync device/revision records are not exported. The file limit is 2 MB. A preview validates the full payload and reports counts and missing platform permissions without writing. Import through the library picker redirects a full backup to that preview.
+
+Restore replaces supported settings and merges collections, retaining existing local items on identifier conflicts. It never grants permissions. Imported block records go to `fbImportedBlockHistory` with `verified: false`; native confirmations remain in `fbBlockHistory`. The UI labels imported records separately and offers Facebook's own management link for current state.
+
+Before applying changes, the writer persists the pre-restore snapshot and pending intent together. Settings are written before the merged local state; the writer saves that state and clears the pending restore marker in the same `storage.local.set` call, retaining the existing pending-publication mechanism. Browser startup or the next collection command resumes an interrupted restore. A newly confirmed native block record is saved independently of a pending settings restore. The UI can retry, or cancel an incomplete restore by restoring the prior settings before clearing its intent. Cancellation after a completed local commit is not an undo; the pre-restore export remains available. Video tabs should be reloaded to refresh all local playback preferences.
 
 Internal `AUTONEXT_*`, `VIP_ACTION` and `__autoNextApi` identifiers are retained as compatibility interfaces. Product-facing names, repository references and new exports use Syrin Next.

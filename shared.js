@@ -8,6 +8,8 @@
     copyrightMutedSkip: false, showSkipBadge: true, debug: false,
     playbackRate: 1, collectDownloads: false, advancedLibrary: false, language: 'auto'
   });
+  const settingRanges = Object.freeze({ endOffset: [-10, 10, .5], bulkLimit: [10, 500, 1], durMin: [0, 36000, 1], durMax: [0, 36000, 1], introSkip: [0, 60, 1] });
+  const backupLimit = 2_000_000;
   const platforms = Object.freeze({
     facebook: { name: 'Facebook Reels', hosts: ['facebook.com', 'www.facebook.com', 'm.facebook.com'], path: /^\/reels?(?:\/|$)/i },
     instagram: { name: 'Instagram Reels', hosts: ['www.instagram.com'], path: /^\/(?:reels?|p)(?:\/|$)/i },
@@ -69,5 +71,5 @@
   }
   const origins = site => (platforms[site]?.hosts || []).map(host => `https://${host}/*`);
   const scripts = ['shared.js', 'ui.js', 'content.js', 'facebook.js', 'media.js', 'features.js'];
-  globalThis.SyrinNext = Object.freeze({ defaults, platforms, siteOf, relevant, enabled, enabledOnSite, typing, click, language, text, facebookProfile, cleanPage, bytes, serialize, origins, scripts });
+  globalThis.SyrinNext = Object.freeze({ defaults, settingRanges, backupLimit, platforms, siteOf, relevant, enabled, enabledOnSite, typing, click, language, text, facebookProfile, cleanPage, bytes, serialize, origins, scripts });
 })();

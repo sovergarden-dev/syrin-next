@@ -21,6 +21,7 @@ async function init() {
   [config, { snoozeUntil }] = await Promise.all([chrome.storage.sync.get(SyrinNext.defaults), chrome.storage.local.get({ snoozeUntil: 0 })]);
   document.documentElement.lang = SyrinNext.language(config);
   SyrinUI.translate(document, config);
+  document.getElementById('help').href = `help.html#${SyrinNext.language(config)}`;
   document.getElementById('version').textContent = chrome.runtime.getManifest().version_name || chrome.runtime.getManifest().version;
   for (const input of document.querySelectorAll('[data-setting]')) {
     input.checked = !!config[input.dataset.setting];
