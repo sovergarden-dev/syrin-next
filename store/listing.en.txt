@@ -1,0 +1,17 @@
+Syrin Next
+
+Advance through Facebook Reels, skip sponsored Reels and control which authors you block on Facebook.
+
+Syrin Next adds viewing controls to Facebook Reels:
+
+• Advance when a clip ends. Auto-next and sponsored-Reel skipping have separate switches.
+• Keep the current clip while typing, repeating it or handling an author block.
+• Open the author's profile and confirm blocking in Facebook's own dialog. Skipping an author is a separate filter and does not change your account's block list.
+• Open Picture-in-Picture manually, keep playing when switching tabs and download a clip when a suitable source is available.
+• Save favorites and notes. Export a local backup, preview a restore and retain a pre-restore copy.
+
+Desktop Chrome and Facebook Reels are the primary experience. Other platforms are optional experiments. Sponsored-label detection, PiP and downloads depend on the page layout, browser capabilities and available media; the extension does not promise to skip every ad or download every format.
+
+Syrin Next has no developer-operated server or behavioral analytics. Downloads and other-platform access request optional permissions when needed. Local storage, Chrome Sync and backup files are explained in the privacy policy.
+
+The interface supports English and Vietnamese. Open Help in the extension to get started or report a problem after reviewing the redacted diagnostics.

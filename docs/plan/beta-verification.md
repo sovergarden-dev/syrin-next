@@ -11,11 +11,23 @@ Authorized on 2026-11-14 by the owner: "đồng ý tất cả và tiếp tục" 
 - [x] Investigate cold Chromium waits with phase timings and failure traces; preserve strict outcomes.
 - [x] Reduce the default settings surface and collapse advanced/library/experimental controls.
 - [x] Establish a stable beta identity with a safe data-transfer path.
-- [ ] Verify actual Google Sync when an authorized test account is available.
+- Deferred by the owner on 2026-11-14: actual Google Sync. It remains unverified and is excluded from this beta pass.
 - [x] Retire remote URL subscriptions from the first beta while preserving imported lists and previously saved data.
 - [x] Apply MIT licensing and prepare coherent local commits with a package receipt in the local handoff.
 
 The existing two verified Facebook blocks must not be repeated. The owner selected MIT and confirmed that no Chrome Web Store item exists. The pinned unpacked beta identity does not reserve a future Store identity.
+
+## Accepted next pass
+
+The owner accepted the five-item follow-up review on 2026-11-14. Follow the [Facebook-first product](../biz/product.md); no push, Store submission or publication is authorized.
+
+- [x] Detect sponsored labels that appear after the initial checks, without scanning unrelated Reels or treating captions as ads.
+- [x] Add versioned local backup, import preview and a recoverable restore of settings, collections and historical block records. Imported history must never perform Facebook actions or imply a new external verification.
+- [ ] Measure a 60–90 minute live Facebook session with the secondary account, including background/PiP transitions and a bounded enabled/disabled performance comparison. Record actual duration and any unobserved cases.
+- [x] Retire automatic PiP, retain manual PiP and preserve existing playlist/bulk/filter data while freezing expansion of those advanced features.
+- [x] Prepare bilingual onboarding/support and a reviewable Chrome Web Store submission folder with real UI screenshots, privacy text and an honest compatibility statement.
+
+The sponsored-label regression was reproduced before this pass: a label present immediately triggered one navigation; the same label inserted after five seconds triggered none during the next eight seconds. This was a controlled fixture, not a live ad.
 
 ## Earlier verification
 
@@ -27,7 +39,9 @@ The existing two verified Facebook blocks must not be repeated. The owner select
 
 ## Current evidence
 
-The current source passes 51 unit cases with no skips. The final PiP correction passed three fresh-profile Chromium repetitions. Two isolated Chromium profiles also passed the earlier previous-protocol upgrade and independent-edit merge checks. Google Chrome loaded the same pinned beta ID in two isolated profiles. See the [verification amendments](../research/syrin-next-verification.md#amendments) and [offline sync decision](../research/offline-collection-sync.md). Exact package results and hashes are recorded in the local handoff receipt. Native block history was not changed during this phase.
+The current source passes 64 unit cases with no skips. The full six-case browser suite passed before the final restore-boundary and preview-localization corrections; the strengthened two-profile restore case passed after those corrections. Final extracted-package verification and the immutable archive hash are recorded in the local handoff receipt. The previous PiP correction passed three fresh-profile Chromium repetitions. Earlier synthetic two-profile upgrade/conflict evidence stays separate from Google cloud delivery. See the [verification amendments](../research/syrin-next-verification.md#amendments) and [offline sync decision](../research/offline-collection-sync.md). No additional live Facebook block or unblock was performed.
+
+The accepted 60–90 minute watch remains **NOT_MET**. The longest new attempt stopped at 55.3 minutes including the initial four-minute comparison; another stopped at 30.5 minutes. Both hit probe/control deadlines. The cause is unresolved, so these failures are neither hidden nor attributed to the extension without a reproduction. Bounded evidence includes 1,213.7 seconds of sampled minimized-window coverage and manual PiP following three clip/stream identities. The slow-network phase was not completed. Attempts are not added together, and noisy whole-browser measurements do not establish an extension-only CPU or memory saving.
 
 ## Remaining beta scope
 
@@ -37,6 +51,6 @@ Cold-profile investigation reproduced delayed worker-debugging calls and PiP cap
 
 ## Boundaries
 
-The two previously selected Facebook profiles remain blocked. Do not repeat blocking or unblock them. This phase needs no additional account mutation. Keep account identifiers, video metadata and browser profiles out of the repo and deliverable. Do not access the normal Chrome profile.
+Two selected Facebook profiles were previously verified blocked. Do not repeat or reverse those actions. This phase needs no additional account mutation. Keep account identifiers, video metadata and browser profiles out of the repo and deliverable. Do not access the normal Chrome profile.
 
 Synthetic two-device storage delivery can prove collection conflict handling but cannot prove Google's live cloud transport. A bounded watch run is recorded with its measured duration and transitions. All unobserved external cases remain explicitly unverified.
