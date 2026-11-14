@@ -7,6 +7,54 @@ test('a sponsored label in a neighboring reel cannot skip the current reel', asy
   let moves = 0; f.document.addEventListener('keydown', () => moves++);
   await f.advance(3500);
   assert.equal(moves, 0);
+  const current = f.document.querySelector('article');
+  current.insertAdjacentHTML('beforeend', '<div data-ad-preview="message"><span>Sponsored</span></div><div role="comment"><span>Được tài trợ</span></div>');
+  f.document.querySelectorAll('article')[1].append(f.document.createTextNode('Sponsored'));
+  await f.flush(); await f.advance(1500);
+  assert.equal(moves, 0);
+});
+
+for (const change of ['insert', 'text', 'visibility']) {
+  test(`a late sponsored label triggers one navigation after ${change}`, async t => {
+    const f = await fixture({ settings: { autoNext: false, adSkip: true }, files: ['content.js'] }); t.after(f.close);
+    const article = f.document.querySelector('article');
+    const label = f.document.createElement('span');
+    if (change === 'text') { label.textContent = 'Loading'; article.append(label); }
+    if (change === 'visibility') { label.textContent = 'Sponsored'; label.style.display = 'none'; article.append(label); }
+    let moves = 0;
+    f.document.addEventListener('keydown', () => { moves++; label.remove(); f.window.history.replaceState({}, '', '/reel/456'); });
+    await f.flush(); await f.advance(5000);
+    assert.equal(moves, 0);
+    if (change === 'insert') { label.textContent = 'Sponsored'; article.append(label); }
+    if (change === 'text') label.firstChild.data = 'Sponsored';
+    if (change === 'visibility') label.style.display = '';
+    await f.flush(); await f.advance(1500);
+    assert.equal(moves, 1);
+    await f.advance(4000);
+    assert.equal(moves, 1);
+  });
+}
+
+test('late ad detection follows a replacement container and respects master disable', async t => {
+  const f = await fixture({ settings: { autoNext: false, adSkip: true }, files: ['content.js'] }); t.after(f.close);
+  await f.advance(5000);
+  const old = f.document.querySelector('article'), replacement = f.document.createElement('article');
+  replacement.append(f.document.querySelector('video')); old.replaceWith(replacement);
+  let moves = 0;
+  f.document.addEventListener('keydown', () => { moves++; replacement.querySelector('span')?.remove(); f.window.history.replaceState({}, '', '/reel/456'); });
+  await f.flush(); await f.advance(1000);
+  old.innerHTML = '<span>Sponsored</span>';
+  await f.flush(); await f.advance(500);
+  assert.equal(moves, 0);
+  await f.window.chrome.storage.sync.set({ enabled: false });
+  replacement.insertAdjacentHTML('beforeend', '<span>Sponsored</span>');
+  await f.flush(); await f.advance(2000);
+  assert.equal(moves, 0);
+  await f.window.chrome.storage.sync.set({ enabled: true }); await f.advance(5000);
+  assert.equal(moves, 1);
+  replacement.insertAdjacentHTML('beforeend', '<span>Sponsored</span>');
+  await f.flush(); await f.advance(1500);
+  assert.equal(moves, 2);
 });
 
 for (const autoNext of [false, true]) for (const adSkip of [false, true]) {

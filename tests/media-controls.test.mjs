@@ -2,6 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture } from './helpers/browser.mjs';
 
+test('legacy auto-PiP settings never open a window when the tab is hidden', async t => {
+  const f = await fixture({ settings: { autoPip: true } }); t.after(f.close);
+  let requests = 0;
+  f.document.querySelector('video').requestPictureInPicture = async () => { requests++; };
+  Object.defineProperty(f.document, 'visibilityState', { value: 'hidden', configurable: true });
+  Object.defineProperty(f.document, 'hidden', { value: true, configurable: true });
+  f.document.dispatchEvent(new f.window.Event('visibilitychange'));
+  for (const { fn } of f.intervals.values()) fn();
+  await f.flush();
+  assert.equal(requests, 0);
+});
+
 test('synthetic navigation cannot authorize unmuting, but real user activation can', async t => {
   const f = await fixture({ html: '<article><a href="/alice">Alice</a><video muted></video><button aria-label="Unmute">Unmute</button></article>', local: { userUnmuted: true, userVolume: 0.6 } }); t.after(f.close);
   const activation = { hasBeenActive: false };

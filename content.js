@@ -483,10 +483,7 @@
     }, SEEN_MARK_AFTER_MS);
   }
 
-  // ---- tự lướt clip quảng cáo ---------------------------------------------
-  // Nhận diện nhãn "Được tài trợ"/"Sponsored"/"Quảng cáo" gần video đang phát
-  // và tự chuyển clip. Chạy vài lần ngay sau khi vào clip (nhãn render trễ),
-  // không chạy liên tục để tránh tốn CPU quét DOM.
+  // Sponsored labels may arrive after the initial clip metadata.
   const AD_LABELS = ['được tài trợ', 'sponsored', 'quảng cáo', 'advertisement'];
   function adLabelVisible() {
     const v = getActiveVideo();
@@ -497,7 +494,7 @@
     }
     // Quét chữ quanh video (leo tối đa 8 cấp cha) — chỉ node lá, chữ ngắn,
     // phải TRÙNG KHỚP cả cụm để không nhầm với caption/bình luận chứa từ đó.
-    const scope = currentContext()?.container;
+    const scope = containerFor(v);
     if (!scope) return false;
     let els;
     try { els = scope.querySelectorAll('span,div,a,p,strong,b'); } catch { return false; }
@@ -511,6 +508,23 @@
     return false;
   }
   let adTimers = [];
+  let adScope = null, adMutationTimer = 0;
+  const adObserver = new MutationObserver(queueAdCheck);
+  function queueAdCheck() {
+    if (adMutationTimer) return;
+    adMutationTimer = setTimeout(() => { adMutationTimer = 0; adCheck(); }, 200);
+  }
+  function updateAdObservation() {
+    const scope = automationEnabled('ad-skip') && pageIsRelevant() ? containerFor(getActiveVideo()) : null;
+    if (scope === adScope) return;
+    adObserver.disconnect();
+    clearTimeout(adMutationTimer); adMutationTimer = 0;
+    adScope = scope;
+    if (scope) {
+      adObserver.observe(scope, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'aria-hidden', 'style', 'class'] });
+      queueAdCheck();
+    }
+  }
   let adToastAt = 0;
   function adCheck() {
     if (settings.adSkip === false || window.__anLoopHold || window.__anFavPlayback) return;
@@ -527,6 +541,7 @@
   }
   function scheduleAdChecks() {
     adTimers.forEach(clearTimeout);
+    updateAdObservation();
     if (!automationEnabled('ad-skip')) { adTimers = []; return; }
     adTimers = [600, 1600, 3200].map((ms) => setTimeout(adCheck, ms));
   }
@@ -1313,6 +1328,7 @@
   });
   let observing = false;
   function updateObservation() {
+    updateAdObservation();
     const wanted = settingsLoaded && SyrinNext.enabledOnSite(settings, platform) && pageIsRelevant();
     if (wanted === observing) return;
     observing = wanted;
@@ -1348,6 +1364,7 @@
 
   function rescanTick() {
     if (!settingsLoaded || !SyrinNext.enabledOnSite(settings, platform) || !pageIsRelevant()) return;
+    updateAdObservation();
     // TikTok trang For You có lúc KHÔNG đổi URL khi sang clip mới — dò theo
     // ID clip để các bước vào-clip (seen/marathon/chặn/quảng cáo) vẫn chạy
     // đúng từng clip. Đã có chốt chặn lastEntryId nên không xử lý trùng.
@@ -1458,6 +1475,9 @@
 
   window.addEventListener('beforeunload', () => {
     observer.disconnect();
+    adObserver.disconnect();
+    clearTimeout(adMutationTimer);
+    adTimers.forEach(clearTimeout);
     clearTimeout(tickTimer);
   });
 

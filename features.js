@@ -318,7 +318,7 @@
       pipProxy.addEventListener('dblclick', () => nextVideo());
       let szT = 0;
       pipWin.addEventListener('resize', () => { clearTimeout(szT); szT = setTimeout(() => { if (!pipWin) return; pipSize = { w: pipWin.innerWidth, h: pipWin.innerHeight }; try { chrome.storage.local.set({ pipSize }); } catch {} }, 350); });
-      pipWin.addEventListener('pagehide', () => { autoPipSuppressed = true; pipReset(); });
+      pipWin.addEventListener('pagehide', pipReset);
       if (pipAttach(v) === 'unsupported') { try { pipWin.close(); } catch {} pipReset(); return false; }
       toast(SyrinNext.text(settings, "Phát nổi thông minh: tự bám theo clip mới • bấm = dừng/phát • nháy đúp = clip kế", "PiP follows new clips. Click to pause/play; double-click for the next clip."), 3600);
       return true;
@@ -335,7 +335,6 @@
         nv.requestPictureInPicture().catch(() => { nativePipWanted = false; toast(SyrinNext.text(settings, "Trang chặn mở lại PiP tự động — bấm nút PiP thêm lần nữa nhé", "Automatic PiP reopening was blocked. Click PiP to reopen it."), 3200); });
       } else {
         nativePipWanted = false;
-        autoPipSuppressed = true;
       }
     }, 400);
   }, true);
@@ -352,40 +351,6 @@
       toast(SyrinNext.text(settings, "Đang phát nổi (PiP thường)", "Picture-in-Picture is open"));
     } catch { toast(SyrinNext.text(settings, "Không mở được PiP ở trang này", "Picture-in-Picture could not be opened on this page")); }
   }
-
-  // ---------- auto PiP (tự bật khi rời tab) ----------
-  // Best effort: tùy phiên bản Chrome có thể yêu cầu thao tác người dùng hoặc
-  // bật "Automatically enter picture-in-picture" trong cài đặt trang web.
-  let autoPipActive = false;
-  let autoPipOpening = false;
-  let autoPipSuppressed = false;
-  async function tryAutoPip() {
-    if (!settings.autoPip || !siteEnabled() || !pageRelevant() || autoPipOpening || autoPipSuppressed) return;
-    if (pipWin || document.pictureInPictureElement) return;
-    const v = getActiveVideo();
-    if (!v || v.paused || v.ended) return;
-    try {
-      autoPipOpening = true;
-      v.disablePictureInPicture = false;
-      await v.requestPictureInPicture();
-      autoPipActive = true;
-    } catch {}
-    finally { autoPipOpening = false; }
-  }
-  async function exitAutoPip() {
-    autoPipSuppressed = false;
-    if (!autoPipActive) return;
-    autoPipActive = false;
-    try { if (document.pictureInPictureElement) await document.exitPictureInPicture(); } catch {}
-  }
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') tryAutoPip();
-    else exitAutoPip();
-  });
-  // Chrome auto-PiP hook (nếu trình duyệt hỗ trợ hành động này).
-  try {
-    navigator.mediaSession?.setActionHandler?.('enterpictureinpicture', () => tryAutoPip());
-  } catch {}
 
   // ---------- favorites (clip yêu thích) ----------
   let favorites = [];
@@ -1263,26 +1228,16 @@
       refreshHud();
       return;
     }
-    // Chế độ siêu nhẹ: tắt mọi việc phụ (HUD, thu thập link, chuẩn hoá âm lượng…),
-    // chỉ giữ lõi tự chuyển clip + Phát nền + phím tắt + auto-PiP.
     pipTick();
     favPlaybackTick();
-    if (settings.liteMode) {
-      if (document.hidden) tryAutoPip(); else exitAutoPip();
-      return;
-    }
-    // Tiết kiệm CPU/pin: tab ẩn mà video không phát (không dùng Phát nền) →
-    // nghỉ nhịp này, chỉ giữ auto-PiP hoạt động.
+    if (settings.liteMode) return;
     if (document.hidden) {
       const v0 = getActiveVideo();
-      if (!v0 || v0.paused) { tryAutoPip(); return; }
+      if (!v0 || v0.paused) return;
     }
     enforceRate();
     enforceVolume();
     assertMediaKeys();
-    // Fallback cho auto-PiP: khi bật Phát nền, sự kiện visibilitychange bị
-    // nuốt ở tầng trang, nhưng isolated world vẫn đọc được document.hidden thật.
-    if (document.hidden) tryAutoPip(); else exitAutoPip();
     recordMedia(getActiveVideo());
     refreshHud();
   }, 800);

@@ -4,13 +4,13 @@ let dataGeneration = 0;
 const t = key => SyrinUI.text(config, key);
 const groups = {
   viewing: ['enabled', 'autoNext', 'adSkip', 'backgroundPlay'],
-  playback: ['hud', 'shortcuts', 'autoPip', 'holdFast', 'showSkipBadge', 'liteMode', 'endOffset'],
+  playback: ['hud', 'shortcuts', 'holdFast', 'showSkipBadge', 'liteMode', 'endOffset'],
   downloads: ['collectDownloads', 'bulkLimit', 'fileTemplate'],
   library: ['advancedLibrary'],
   advanced: ['skipSeen', 'durFilter', 'durMin', 'durMax', 'introSkip', 'copyrightMutedSkip', 'debug']
 };
 const ranges = { endOffset: [-10, 10, .5], bulkLimit: [10, 500, 1], durMin: [0, 36000, 1], durMax: [0, 36000, 1], introSkip: [0, 60, 1] };
-const hints = { autoPip: 'autoPipHint', liteMode: 'liteHint', endOffset: 'endHint', collectDownloads: 'collectHint', advancedLibrary: 'advancedHint', skipSeen: 'seenHint' };
+const hints = { liteMode: 'liteHint', endOffset: 'endHint', collectDownloads: 'collectHint', advancedLibrary: 'advancedHint', skipSeen: 'seenHint' };
 function element(tag, className, value) { const node = document.createElement(tag); if (className) node.className = className; if (value != null) node.textContent = value; return node; }
 function notice(key, error = false) { const node = document.getElementById('notice'); node.textContent = t(key); node.classList.toggle('error', error); }
 async function save(key, value) { await chrome.storage.sync.set({ [key]: value }); config[key] = value; notice('saved'); }

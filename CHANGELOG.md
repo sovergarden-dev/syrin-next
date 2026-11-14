@@ -33,11 +33,13 @@
 - Remove the duplicate extension block-confirmation dialog and the unsupported Reel-menu blocking path.
 - Replace the automatic 10-second stalled-playback skip with a waiting status; buffering alone no longer discards an unfinished clip.
 - Retire remote URL subscriptions and wildcard optional host access while retaining imported lists and inert legacy settings.
+- Remove automatic PiP on tab switching while preserving manually opened PiP and inert legacy settings.
 
 ### Fixed
 
 - Cancel pending navigation strategies when automation is disabled and keep one transition per navigation operation.
 - Scope sponsored-content detection to the current Reel.
+- Observe late sponsored-label changes in the active Reel, including text and visibility changes, while ignoring neighboring Reels and caption/comment labels.
 - Restore background-play overrides when disabled and keep active PiP following replacement videos in lite mode.
 - Bind download metadata to the original clip and mark completion only after Chrome confirms it.
 - Resolve Facebook's ID-bound progressive delivery URLs, preferring HD and rejecting failed, conflicting or unrelated video identities.

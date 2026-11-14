@@ -97,9 +97,10 @@ test('settings and popup render the Syrin Next identity in both languages', asyn
   await page.locator('#language').selectOption('vi');
   await expect(page.getByRole('heading', { name: 'Cài đặt Syrin Next' })).toBeVisible();
   await expect(page.locator('[data-settings="viewing"] input')).toHaveCount(4);
-  await expect(page.locator('#autoPip')).not.toBeVisible();
+  await expect(page.locator('#autoPip')).toHaveCount(0);
+  await expect(page.locator('#holdFast')).not.toBeVisible();
   await page.getByRole('link', { name: 'Nâng cao', exact: true }).click();
-  await expect(page.locator('#autoPip')).toBeVisible();
+  await expect(page.locator('#holdFast')).toBeVisible();
   await page.locator('#advanced > summary').click();
   await page.screenshot({ path: 'test-results/settings-vi.png', fullPage: true });
   await page.goto(`chrome-extension://${extensionId}/popup.html`);

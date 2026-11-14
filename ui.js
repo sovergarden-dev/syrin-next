@@ -33,7 +33,6 @@
     viewing: ['Xem video', 'Watching'], platforms: ['Nền tảng', 'Platforms'], advanced: ['Nâng cao', 'Advanced'], library: ['Thư viện', 'Library'], data: ['Dữ liệu & chẩn đoán', 'Data & diagnostics'],
     core: ['Ưu tiên kiểm thử', 'Primary experience'], experimental: ['Thử nghiệm', 'Experimental'], permissionDenied: ['Chưa được cấp quyền. Tùy chọn vẫn tắt.', 'Permission was not granted. The option remains off.'],
     language: ['Ngôn ngữ', 'Language'], automatic: ['Theo trình duyệt', 'Browser language'], hud: ['Thanh điều khiển trên video', 'On-video toolbar'], shortcuts: ['Phím tắt Alt + Shift', 'Alt + Shift shortcuts'],
-    autoPip: ['Thử tự mở PiP khi đổi tab', 'Try automatic PiP when switching tabs'], autoPipHint: ['Trình duyệt có thể yêu cầu bấm Phát nổi trước.', 'Your browser may require you to open PiP manually first.'],
     liteMode: ['Giảm tác vụ phụ', 'Reduce optional activity'], liteHint: ['Ẩn thanh công cụ và dừng thu thập link; PiP đang mở vẫn bám clip.', 'Hide the toolbar and stop link collection; active PiP still follows the clip.'],
     holdFast: ['Giữ chuột để phát nhanh 2×', 'Hold the video to play at 2×'], showSkipBadge: ['Hiện lý do tự chuyển clip', 'Show why a clip was skipped'],
     endOffset: ['Thời điểm chuyển so với cuối clip (giây)', 'Offset from the end of the clip (seconds)'], endHint: ['0: xem hết. Số âm: chuyển sớm. Số dương: chờ thêm.', '0: watch to the end. Negative: earlier. Positive: wait longer.'],

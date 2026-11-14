@@ -2,7 +2,7 @@
   'use strict';
   const defaults = Object.freeze({
     enabled: true, autoNext: true, facebook: true, instagram: false, x: false, tiktok: false, youtube: false,
-    hud: true, backgroundPlay: false, shortcuts: true, skipSeen: false, autoPip: false,
+    hud: true, backgroundPlay: false, shortcuts: true, skipSeen: false,
     holdFast: true, liteMode: false, durFilter: false, durMin: 0, durMax: 0,
     adSkip: true, introSkip: 0, endOffset: 0, bulkLimit: 100, fileTemplate: '',
     copyrightMutedSkip: false, showSkipBadge: true, debug: false,
