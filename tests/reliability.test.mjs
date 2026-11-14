@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fixture } from './helpers/browser.mjs';
+
+test('turning off cancels every remaining navigation strategy', async t => {
+  const f = await fixture({ files: ['content.js'] }); t.after(f.close);
+  const actions = [];
+  for (const type of ['keydown', 'wheel', 'fixture-scroll', 'touchstart']) f.document.addEventListener(type, () => actions.push(type));
+  const next = f.window.__autoNextApi.next();
+  assert.deepEqual(actions, ['keydown']);
+  await f.window.chrome.storage.sync.set({ enabled: false }); await f.flush();
+  await f.advance(10000); await next;
+  assert.deepEqual(actions, ['keydown']);
+});
+
+test('turning off tears down enabled background playback', async t => {
+  const f = await fixture({ settings: { backgroundPlay: true } }); t.after(f.close);
+  assert.equal(f.messages.filter(m => m.type === 'AUTONEXT_BGPLAY').at(-1)?.on, true);
+  await f.window.chrome.storage.sync.set({ enabled: false }); await f.flush();
+  assert.equal(f.messages.filter(m => m.type === 'AUTONEXT_BGPLAY').at(-1)?.on, false);
+});
+
+test('download refuses hydrated URLs belonging to another reel', async t => {
+  const f = await fixture({ html: '<main role="main"><article><video></video></article></main><script type="application/json">{"id":"999","browser_native_hd_url":"https://video.fbcdn.net/other-clip.mp4"}</script>' }); t.after(f.close);
+  f.prepareVideo(f.document.querySelector('video'), 'blob:current-clip');
+  await f.send({ type: 'VIP_ACTION', action: 'download' });
+  assert.deepEqual(f.fetches, []);
+  assert.equal(f.messages.filter(m => m.type === 'AUTONEXT_DOWNLOAD').length, 0);
+});
+
+test('synced author removal does not resurrect the local filter', async t => {
+  const f = await fixture({ settings: { blockedSync: ['fb:alice'] }, local: { blockedAuthors: [{ key: 'fb:alice', author: 'alice', platform: 'facebook', ts: 1 }] } }); t.after(f.close);
+  await f.window.chrome.storage.sync.set({ blockedSync: [] }); await f.flush();
+  assert.deepEqual(f.local.blockedAuthors, []);
+});
+
+test('active smart PiP follows a replaced video in lite mode', async t => {
+  const f = await fixture(); t.after(f.close);
+  const streams = [];
+  let activeStream;
+  let closes = 0, captures = 0;
+  const pendingTracks = [];
+  const initialVideo = f.document.querySelector('video');
+  initialVideo.captureStream = () => { captures++; return { id: initialVideo.currentSrc, getTracks: () => pendingTracks, getVideoTracks: () => pendingTracks }; };
+  const pipDocument = f.document.implementation.createHTMLDocument('PiP');
+  const create = pipDocument.createElement.bind(pipDocument);
+  pipDocument.createElement = tag => {
+    const element = create(tag);
+    if (tag === 'video') Object.defineProperties(element, { srcObject: { get: () => activeStream, set(stream) { activeStream = stream; if (stream) streams.push(stream.id); } }, videoWidth: { get: () => activeStream ? 400 : 0 } });
+    return element;
+  };
+  f.window.documentPictureInPicture = { requestWindow: async () => ({ document: pipDocument, addEventListener() {}, close() { closes++; } }) };
+  await f.send({ type: 'VIP_ACTION', action: 'pip' });
+  assert.equal(closes, 0);
+  assert.deepEqual(streams, []);
+  pendingTracks.push({ readyState: 'live', stop() { this.readyState = 'ended'; } });
+  const tick = f.intervals.get([...f.intervals].find(([, interval]) => interval.ms === 800)[0]).fn;
+  tick(); await f.flush();
+  assert.equal(captures, 1);
+  assert.deepEqual(streams, ['https://video.fbcdn.net/123.mp4']);
+  const nextVideo = f.prepareVideo(f.document.createElement('video'), 'https://video.fbcdn.net/456.mp4');
+  nextVideo.readyState = 0;
+  f.document.querySelector('video').replaceWith(nextVideo);
+  await f.window.chrome.storage.sync.set({ liteMode: true }); await f.flush();
+  tick(); await f.flush();
+  assert.deepEqual(streams, ['https://video.fbcdn.net/123.mp4']);
+  nextVideo.readyState = 4;
+  tick(); await f.flush();
+  assert.deepEqual(streams, ['https://video.fbcdn.net/123.mp4', 'https://video.fbcdn.net/456.mp4']);
+  activeStream.getVideoTracks()[0].stop();
+  tick(); await f.flush();
+  assert.equal(activeStream.getVideoTracks()[0].readyState, 'live');
+});

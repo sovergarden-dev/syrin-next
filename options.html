@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Syrin Next settings</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="options.css">
+</head>
+<body>
+<div class="layout">
+<aside>
+<a class="brand home" href="#viewing">
+<img src="icons/icon48.png" alt="">
+<div><div class="eyebrow">SYRIN NEXT</div><strong data-i18n="settings"></strong></div>
+</a>
+<nav aria-label="Settings">
+<a href="#viewing" data-i18n="viewing"></a>
+<a href="#downloads" data-i18n="downloads"></a>
+<a href="#blocks" data-i18n="blockHistory"></a>
+<a href="#library" data-i18n="library"></a>
+<a href="#advanced" data-i18n="advanced"></a>
+<a href="#platforms" data-i18n="platforms"></a>
+<a href="#data" data-i18n="data"></a>
+</nav>
+<p id="version" class="hint"></p>
+<a href="privacy.html" data-i18n="privacy"></a>
+</aside>
+<main>
+<header>
+<div class="eyebrow">YOUR NEXT, YOUR CHOICE</div>
+<h1 data-i18n="title"></h1>
+<p class="muted" data-i18n="tagline"></p>
+<p id="notice" class="notice" role="status"></p>
+</header>
+<section id="viewing" class="card">
+<h2 data-i18n="viewing"></h2>
+<label class="field"><span data-i18n="language"></span>
+<select id="language"><option value="auto" data-i18n="automatic"></option><option value="vi">Tiếng Việt</option><option value="en">English</option></select>
+</label>
+<div data-settings="viewing"></div>
+<p class="hint" data-i18n="primaryHint"></p>
+<div class="actions"><button id="snooze" data-i18n="snooze"></button><button id="resume" data-i18n="resume"></button></div>
+</section>
+<section id="downloads" class="card">
+<h2 data-i18n="downloads"></h2>
+<p class="hint" data-i18n="downloadPermission"></p>
+<button id="allow-downloads" class="primary" data-i18n="allowDownloads"></button>
+<div id="download-list" class="list"></div>
+</section>
+<details id="blocks" class="card">
+<summary><h2 data-i18n="blockHistory"></h2></summary>
+<p class="hint" data-i18n="historyHint"></p>
+<div id="block-history" class="list"></div>
+<a class="button" href="https://www.facebook.com/settings?tab=blocking" target="_blank" rel="noopener noreferrer" data-i18n="openFacebook"></a>
+</details>
+<details id="library" class="card">
+<summary><h2 data-i18n="library"></h2></summary>
+<div class="source-card">
+<label class="field"><span data-i18n="sourceTab"></span><select id="source-tab"></select></label>
+<button id="refresh-source" data-i18n="refreshTabs"></button>
+</div>
+<div class="actions library-tools"><button id="export-library" data-i18n="export"></button><button id="import-library" data-i18n="import"></button></div>
+<input id="import-file" type="file" accept=".json,application/json" hidden>
+<div data-settings="library"></div>
+<h3 data-i18n="favorites"></h3>
+<div class="actions library-tools" data-library-advanced>
+<input id="favorite-search" type="text" data-i18n-placeholder="search" data-i18n-aria="search">
+<select id="favorite-folder" data-i18n-aria="folder"></select>
+</div>
+<div class="actions library-tools" data-library-advanced>
+<button id="playlist-play" data-i18n="playAll"></button>
+<button id="playlist-shuffle" data-i18n="shuffle"></button>
+<button id="playlist-stop" data-i18n="stopPlaylist"></button>
+<label class="row"><span data-i18n="playlistLoop"></span><input id="playlist-loop" type="checkbox" data-i18n-aria="playlistLoop"></label>
+</div>
+<p id="playlist-state" class="hint"></p>
+<div id="favorite-list" class="list"></div>
+<div class="row library-tools"><button id="favorite-prev" data-i18n="previousPage"></button><span id="favorite-page" class="hint"></span><button id="favorite-next" data-i18n="nextPage"></button></div>
+<h3 data-i18n="skipAuthors"></h3>
+<div id="author-list" class="list"></div>
+<div class="library-tools">
+<button id="skip-current-author" data-i18n="skipCurrentAuthor"></button>
+<label class="field"><span data-i18n="keyword"></span><input id="keyword-input" type="text" maxlength="60"></label>
+<button id="add-keyword" data-i18n="add"></button><div id="keyword-list" class="list"></div>
+</div>
+<details id="bulk-downloads" class="library-tools">
+<summary><h3 data-i18n="bulkDownloads"></h3></summary>
+<div data-settings="downloads"></div>
+<p class="hint" data-i18n="collectHint"></p>
+<div id="collected-list" class="list"></div>
+<div class="actions"><button id="download-collected" data-i18n="downloadCollected"></button><button id="clear-collected" data-i18n="clearList"></button></div>
+</details>
+</details>
+<details id="advanced" class="card">
+<summary><h2 data-i18n="advanced"></h2></summary>
+<h3 data-i18n="playbackTools"></h3><div data-settings="playback"></div>
+<div data-settings="advanced"></div>
+</details>
+<details id="platforms" class="card">
+<summary><h2 data-i18n="platforms"></h2></summary>
+<p class="hint" data-i18n="publicNote"></p><div id="platform-list"></div>
+</details>
+<details id="data" class="card">
+<summary><h2 data-i18n="data"></h2></summary>
+<div class="row"><span data-i18n="sync"></span><span id="sync-status" class="badge"></span></div>
+<div class="actions data-actions">
+<button id="retry-sync" data-i18n="retrySync"></button>
+<button id="diagnostics" data-i18n="diagnostics"></button>
+<button id="export-backup" data-i18n="exportBackup"></button>
+<button id="clear-seen" data-i18n="clearSeen"></button>
+<button id="clear-log" data-i18n="clearLog"></button>
+</div>
+<p class="hint" data-i18n="resetHint"></p><button id="reset" data-i18n="reset"></button>
+</details>
+</main>
+</div>
+<script src="shared.js"></script>
+<script src="ui.js"></script>
+<script src="library.js"></script>
+<script src="options.js"></script>
+</body>
+</html>

@@ -7,3 +7,10 @@ Thumbs.db
 .vscode/
 .idea/
 node_modules/
+__pycache__/
+
+dist/
+test-results/
+playwright-report/
+artifacts/
+/docs/plan/resume.md

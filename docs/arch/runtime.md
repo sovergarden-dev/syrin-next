@@ -1,0 +1,58 @@
+# Runtime and persistence
+
+> updated 2026-11-14 · 3.20.0
+
+Product scope: [Facebook-first viewing and control](../biz/product.md).
+
+## Boundaries
+
+- `shared.js`: defaults, platform capabilities, URL normalization, text-input detection and single-click dispatch.
+- `content.js`: active-video registry, stable clip context, media events, cancellable navigation, contextual ad detection and temporary holds.
+- `facebook.js`: source playback holds and the profile-page controller for Facebook's native confirmation, cancellation and target-specific outcomes.
+- `media.js`: exact-clip source resolution and immutable download jobs. Only direct video URLs or media fields associated with the selected clip are eligible.
+- `features.js`: optional playback tools, on-video controls and tab-local media collection. It uses the core clip context and delegates native blocking and downloads.
+- `library.js`: private extension-page library management, notes, folders, ordering, source-tab selection and playlist controls.
+- `background.js`: permission registration, owned profile-block tabs and playlist navigation, Chrome downloads and events, reversible MAIN-world visibility handling, status badges and message boundaries.
+- `storage.js`: serialized collection edits, legacy migration and chunked Chrome Sync snapshots.
+- `ui.js`, `theme.css`, `hud.css`: bilingual interface helpers, confirmation UI and scoped styles.
+- `popup.*`, `options.*`: quick controls and a dedicated management page.
+
+## Invariants
+
+One navigation owns a generation token. Turning automation off or taking a native-block hold invalidates its remaining strategies. The original snapshot is reused across fallback attempts. Active video identity is selected from connected video elements; DOM mutation observation is scoped to active supported pages. User pause, typing and native-account actions take precedence over automatic navigation.
+
+End-of-clip automation and sponsored-Reel skipping have independent gates. Master disable and timed suspension gate both. An ad-only session preserves ordinary video looping and exposes an AD badge. Changing the relevant navigation settings invalidates pending strategies, and resuming suspension schedules an ad check for the current clip.
+
+Lack of media progress for ten seconds changes the status to waiting; it does not request navigation. Playback progress clears that status. End-of-clip events and explicitly enabled content filters still control automatic transitions, and manual Next remains available.
+
+Facebook blocking pauses the selected clip and takes a named hold. The worker opens the selected author's profile and waits for that tab's content script to report readiness. The profile controller opens Facebook's target-named confirmation; the user submits the final native confirmation once. A newly observed target-specific success message is required before the worker writes history. The original account and profile location are checked before submission. Cancellation or failure restores prior playback; cancellation after submission remains unverified until a result is observed. Owned tabs are identified by canonical profile keys so redirects and trailing slashes do not prevent cleanup. The worker registers an operation before awaiting settings so an early cancellation cannot open a new tab.
+
+Missing or ambiguous identity stops the operation. A list of cached names is not sufficient authority for automatic unblocking; the UI links to Facebook's own blocking settings instead.
+
+After the profile operation is dispatched, a missing cancellation acknowledgement leaves submission unknown. Only an explicit pre-submission result can be reported as cancelled; a disconnected page cannot supply that evidence.
+
+A download keeps its original clip ID, title, page and filename. Receiving a download ID means the transfer started. The worker reports completion or interruption from Chrome events. No screen recording or guessed largest-CDN-resource fallback is used.
+
+Facebook source resolution accepts legacy delivery fields and the newer ID-bound `progressive_urls` records. Failed entries are excluded and an available HD progressive entry is preferred. If the current DOM has no verified source, the user is directed to open the individual Reel; unrelated media resources are never used as a replacement.
+
+Document PiP retains the previous capture until the replacement video has media data and a live video track. A newly captured stream can initially contain no tracks; it remains pending until a track arrives instead of closing PiP or repeatedly replacing that stream. An ended capture is reattached; source-object identity is included in handoff detection. The settings page uses native disclosure sections, with one reveal helper for navigation links and toolbar deep links.
+
+Remote URL subscriptions have no runtime entry point. Existing lists and legacy settings are not erased; only host grants outside the supported platform set are retired. Optional host declarations are limited to the supported platforms.
+
+## Distribution identity
+
+The source manifest stays unkeyed for the existing developer checkout. The packager adds the public key from `scripts/beta-public-key.pem` only to development beta artifacts, leaving the source installation unchanged. The key fixes unpacked beta identity across directories. It is not a signing credential or a reserved Chrome Web Store item. See the [beta transfer procedure](../ref/beta-install.md).
+
+## Storage migration exception
+
+Browser extension storage has no separate deploy-time database. `SyrinStore.migrate()` is the named, idempotent installation/first-access migration. It backs up existing collections locally and retains legacy keys. New collection commands use one serialized writer. This exception is specific to Chrome extension installation; no server migration is implied.
+
+Full favorite metadata stays local. Collection membership uses per-item logical revisions and retained deletion records. Merging chooses the higher counter, then a deletion at equal counters, then the device identifier. A new edit advances beyond every observed counter. Favorite removal also removes its cached local library record; editing another favorite cannot restore it. See the [offline sync decision](../research/offline-collection-sync.md).
+
+Wire version 2 deduplicates device identifiers, splits snapshots below Chrome's per-item byte limit and commits through a revision header. Incomplete or invalid revisions cannot replace local state. Incoming snapshots merge before a retry or edit; unchanged delivery does not republish. The first membership write or version-2 pull upgrades legacy data in place, retaining the original backup. Version-1 snapshots are accepted before that upgrade; older clients must then update, because they cannot represent per-item deletions.
+
+Membership edits and incoming merges atomically persist a pending-publication marker with the local collection and revision records when publication is needed. The next store read resumes that publication if the worker stopped before writing to Chrome Sync. A rejected sync write retains the local state for an explicit retry.
+
+Capacity/write failures retain local data and expose a local-only state, including when retained deletion history exhausts the payload budget. Deletion history is not silently pruned. Legacy merges also retain entries beyond the sync capacity. A successful Chrome storage write does not establish that another device has received it; the settings page states only that it was saved to Chrome Sync. Real multi-device cloud transport remains a separate beta check.
+
+Internal `AUTONEXT_*`, `VIP_ACTION` and `__autoNextApi` identifiers are retained as compatibility interfaces. Product-facing names, repository references and new exports use Syrin Next.

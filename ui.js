@@ -1,0 +1,124 @@
+(() => {
+  'use strict';
+  const labels = {
+    sourceTab: ['Tab video đang điều khiển', 'Video tab to control'], refreshTabs: ['Làm mới danh sách tab', 'Refresh video tabs'],
+    chooseSource: ['Chọn tab video', 'Choose a video tab'], collected: ['Clip đã thu thập trong tab', 'Clips collected in this tab'],
+    downloadCollected: ['Tải clip đã chọn hoặc tất cả', 'Download selected clips or all'], downloadsStarted: ['Đã gửi yêu cầu tải. Xem trạng thái bên dưới.', 'Downloads requested. Track their status below.'],
+    sourceChanged: ['Danh sách đã thay đổi. Làm mới rồi chọn lại.', 'The collection changed. Refresh and select again.'],
+    allFolders: ['Tất cả thư mục', 'All folders'], folder: ['Thư mục', 'Folder'], note: ['Ghi chú', 'Note'],
+    moveUp: ['Lên', 'Up'], moveDown: ['Xuống', 'Down'], previousPage: ['Trang trước', 'Previous page'], nextPage: ['Trang sau', 'Next page'],
+    playlist: ['Playlist', 'Playlist'], stopPlaylist: ['Dừng playlist', 'Stop playlist'],
+    skipCurrentAuthor: ['Bỏ qua tác giả trên tab đã chọn', 'Skip the author on the selected tab'],
+    platformUnavailable: ['Bật và cấp quyền cho các nền tảng trong playlist trước.', 'Enable and allow the playlist platforms first.'],
+    enableExtension: ['Bật Syrin Next trước khi phát playlist.', 'Enable Syrin Next before starting a playlist.'],
+
+    'navigation-failed': ['Không chuyển được clip. Thử Tiếp theo.', 'Could not advance. Try Next clip.'],
+    drag: ['Kéo để di chuyển', 'Drag to move'], marathon: ['Marathon tác giả', 'Author marathon'], volume: ['Âm lượng', 'Volume'],
+    shuffle: ['Phát ngẫu nhiên', 'Shuffle'], playlistLoop: ['Lặp playlist', 'Repeat playlist'], removeSelected: ['Xóa mục đã chọn', 'Remove selected'],
+    clearSkipList: ['Xóa danh sách bỏ qua', 'Clear skip list'], downloadAll: ['Tải tất cả', 'Download all'], clearList: ['Xóa danh sách', 'Clear list'],
+    playAll: ['Phát tất cả', 'Play all'], clearFavorites: ['Xóa hết yêu thích', 'Clear favorites'], refreshHistory: ['Làm mới nhật ký', 'Refresh history'],
+    tagline: ['Xem liền mạch. Chủ động chọn nội dung.', 'Keep watching. Choose what stays.'],
+    enabled: ['Kích hoạt Syrin Next', 'Enable Syrin Next'],
+    autoNext: ['Tự lướt hết clip', 'Advance after each clip'],
+    adSkip: ['Bỏ qua Reel được tài trợ', 'Skip sponsored Reels'],
+    backgroundPlay: ['Tiếp tục phát khi đổi tab', 'Keep playing when switching tabs'],
+    next: ['Clip tiếp theo', 'Next clip'], previous: ['Clip trước', 'Previous clip'], pip: ['Phát nổi', 'Picture-in-Picture'], download: ['Tải clip', 'Download clip'],
+    settings: ['Cài đặt & thư viện', 'Settings & library'], diagnostics: ['Sao chép chẩn đoán', 'Copy diagnostics'], copied: ['Đã sao chép bản đã ẩn thông tin riêng tư.', 'Copied with private details omitted.'],
+    snooze: ['Tạm ngừng tự lướt 15 phút', 'Pause auto-next for 15 minutes'], resume: ['Tiếp tục tự lướt', 'Resume auto-next'],
+    ready: ['Đang tự lướt', 'Auto-next is ready'], advancing: ['Đang chuyển clip', 'Moving to the next clip'], off: ['Tự lướt đang tắt', 'Auto-next is off'],
+    buffering: ['Đang chờ video tiếp tục phát', 'Waiting for playback to continue'],
+    'ads-only': ['Chỉ bỏ qua Reel được tài trợ', 'Skipping sponsored Reels only'],
+    typing: ['Giữ clip khi bạn đang gõ', 'Holding the clip while you type'], held: ['Đang giữ clip', 'Holding this clip'], blocking: ['Đang xử lý chặn Facebook', 'Handling Facebook blocking'],
+    waiting: ['Đang chờ video', 'Waiting for a video'], snoozed: ['Đã tạm ngừng tự lướt', 'Auto-next is paused'], unsupported: ['Mở Facebook Reels để bắt đầu', 'Open Facebook Reels to get started'], reconnect: ['Tải lại trang để kết nối Syrin Next', 'Reload the page to connect Syrin Next'],
+    viewing: ['Xem video', 'Watching'], platforms: ['Nền tảng', 'Platforms'], advanced: ['Nâng cao', 'Advanced'], library: ['Thư viện', 'Library'], data: ['Dữ liệu & chẩn đoán', 'Data & diagnostics'],
+    core: ['Ưu tiên kiểm thử', 'Primary experience'], experimental: ['Thử nghiệm', 'Experimental'], permissionDenied: ['Chưa được cấp quyền. Tùy chọn vẫn tắt.', 'Permission was not granted. The option remains off.'],
+    language: ['Ngôn ngữ', 'Language'], automatic: ['Theo trình duyệt', 'Browser language'], hud: ['Thanh điều khiển trên video', 'On-video toolbar'], shortcuts: ['Phím tắt Alt + Shift', 'Alt + Shift shortcuts'],
+    autoPip: ['Thử tự mở PiP khi đổi tab', 'Try automatic PiP when switching tabs'], autoPipHint: ['Trình duyệt có thể yêu cầu bấm Phát nổi trước.', 'Your browser may require you to open PiP manually first.'],
+    liteMode: ['Giảm tác vụ phụ', 'Reduce optional activity'], liteHint: ['Ẩn thanh công cụ và dừng thu thập link; PiP đang mở vẫn bám clip.', 'Hide the toolbar and stop link collection; active PiP still follows the clip.'],
+    holdFast: ['Giữ chuột để phát nhanh 2×', 'Hold the video to play at 2×'], showSkipBadge: ['Hiện lý do tự chuyển clip', 'Show why a clip was skipped'],
+    endOffset: ['Thời điểm chuyển so với cuối clip (giây)', 'Offset from the end of the clip (seconds)'], endHint: ['0: xem hết. Số âm: chuyển sớm. Số dương: chờ thêm.', '0: watch to the end. Negative: earlier. Positive: wait longer.'],
+    skipSeen: ['Ghi nhớ và bỏ qua clip đã xem', 'Remember and skip watched clips'], seenHint: ['Chỉ ghi lịch sử mới khi bật tùy chọn này.', 'New viewing history is recorded only while this is enabled.'],
+    durFilter: ['Lọc theo thời lượng', 'Filter by duration'], durMin: ['Bỏ clip ngắn hơn (giây)', 'Skip shorter than (seconds)'], durMax: ['Bỏ clip dài hơn (giây)', 'Skip longer than (seconds)'], introSkip: ['Tua qua phần đầu (giây)', 'Skip the intro (seconds)'],
+    copyrightMutedSkip: ['Bỏ clip có thông báo âm thanh bị gỡ', 'Skip clips with removed-audio notices'],
+    advancedLibrary: ['Bật công cụ thư viện nâng cao', 'Enable advanced library tools'], advancedHint: ['Marathon, playlist, thư mục và các bộ lọc bổ sung.', 'Marathon, playlists, folders and additional filters.'],
+    collectDownloads: ['Thu thập link cho tải hàng loạt', 'Collect links for bulk downloads'], collectHint: ['Tắt mặc định. Danh sách chỉ tồn tại trong tab đang xem.', 'Off by default. The collection belongs to the current viewing tab.'],
+    bulkLimit: ['Giới hạn danh sách tải', 'Download collection limit'], fileTemplate: ['Mẫu tên file', 'Filename template'],
+    downloadsAllowed: ['Đã cấp quyền tải video', 'Downloads allowed'],
+    exportBackup: ['Xuất bản sao trước nâng cấp', 'Export the pre-upgrade backup'],
+    downloads: ['Tải video', 'Downloads'], allowDownloads: ['Cho phép tải video', 'Allow video downloads'], downloadPermission: ['Quyền tải chỉ được xin khi bạn bật tính năng này.', 'Download permission is requested only when you enable this feature.'],
+    playbackTools: ['Điều khiển phát bổ sung', 'Additional playback controls'],
+    bulkDownloads: ['Tải hàng loạt', 'Bulk downloads'],
+    primaryHint: ['Tự lướt và bỏ quảng cáo hoạt động riêng. Tạm ngừng sẽ dừng cả hai.', 'Auto-next and ad skipping work independently. Pausing stops both.'],
+    favorites: ['Yêu thích', 'Favorites'], skipAuthors: ['Bỏ qua tác giả', 'Skip authors'], blockHistory: ['Nhật ký chặn Facebook', 'Facebook block history'],
+    empty: ['Chưa có mục nào.', 'Nothing here yet.'], export: ['Xuất JSON', 'Export JSON'], import: ['Nhập JSON', 'Import JSON'], remove: ['Xóa', 'Remove'],
+    openFacebook: ['Quản lý chặn trên Facebook', 'Manage blocking on Facebook'], historyHint: ['Chỉ ghi các lần chặn đã được xác nhận trên thiết bị này.', 'Only blocks confirmed on this device are recorded.'],
+    inProgress: ['Đang tải', 'In progress'], complete: ['Hoàn tất', 'Complete'], failed: ['Thất bại', 'Failed'], cancelled: ['Đã hủy', 'Cancelled'], cancel: ['Hủy', 'Cancel'],
+    clearSeen: ['Xóa lịch sử đã xem', 'Clear viewing history'], clearLog: ['Xóa nhật ký hoạt động', 'Clear activity log'], reset: ['Khôi phục cài đặt mặc định', 'Reset settings'], resetHint: ['Giữ lại yêu thích và các danh sách đã lưu.', 'Keeps favorites and saved lists.'],
+    privacy: ['Quyền riêng tư', 'Privacy'], debug: ['Nhật ký gỡ lỗi', 'Debug logging'], sync: ['Đồng bộ', 'Sync'], retrySync: ['Thử đồng bộ lại', 'Retry sync'],
+    synced: ['Đã lưu vào Chrome Sync', 'Saved to Chrome Sync'], localOnly: ['Đã lưu trên máy; chưa đồng bộ', 'Saved locally; not synced'], pending: ['Đang chờ dữ liệu đồng bộ đầy đủ', 'Waiting for the complete sync snapshot'],
+    syncCapacity: ['Đã lưu trên máy; dữ liệu vượt dung lượng đồng bộ', 'Saved locally; data exceeds sync capacity'], syncUpgrade: ['Cập nhật Syrin Next trên các máy khác để tiếp tục đồng bộ', 'Update Syrin Next on your other devices to continue syncing'],
+    saved: ['Đã lưu.', 'Saved.'], error: ['Thao tác chưa hoàn tất. Vui lòng thử lại.', 'The operation did not finish. Please try again.'], invalidFile: ['File JSON không hợp lệ.', 'Invalid JSON file.'],
+    block: ['Chặn trên Facebook', 'Block on Facebook'],
+    more: ['Công cụ khác', 'More tools'], speed: ['Tốc độ', 'Speed'], loop: ['Lặp clip', 'Repeat clip'], copyLink: ['Sao chép link', 'Copy link'], minimize: ['Thu gọn', 'Minimize'], expand: ['Mở thanh điều khiển', 'Expand toolbar'],
+    manage: ['Quản lý', 'Manage'], close: ['Đóng', 'Close'], search: ['Tìm theo tên hoặc ghi chú', 'Search by title or note'], keyword: ['Từ khóa cần bỏ qua', 'Keyword to skip'], add: ['Thêm', 'Add'],
+    advancedTools: ['Mở thư viện nâng cao', 'Open advanced library'], title: ['Cài đặt Syrin Next', 'Syrin Next settings'],
+    publicNote: ['Facebook được ưu tiên. Các nền tảng khác cần kiểm thử beta thực tế.', 'Facebook comes first. Other platforms require live beta verification.']
+  };
+  function text(settings, key, values = {}) {
+    const pair = labels[key];
+    let value = pair ? SyrinNext.text(settings, ...pair) : key;
+    for (const [name, replacement] of Object.entries(values)) value = value.replaceAll(`{${name}}`, String(replacement));
+    return value;
+  }
+  function translate(root, settings) {
+    for (const element of root.querySelectorAll('[data-i18n]')) element.textContent = text(settings, element.dataset.i18n);
+    for (const [data, attr] of [['i18nTitle', 'title'], ['i18nPlaceholder', 'placeholder'], ['i18nAria', 'aria-label']]) {
+      const selector = data.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase());
+      for (const element of root.querySelectorAll(`[data-${selector}]`)) element.setAttribute(attr, text(settings, element.dataset[data]));
+    }
+  }
+  function confirm({ title, detail, accept, settings, signal }) {
+    return new Promise(resolve => {
+      let previous = document.activeElement;
+      while (previous?.shadowRoot?.activeElement) previous = previous.shadowRoot.activeElement;
+      const host = document.createElement('div');
+      const shadow = host.attachShadow({ mode: 'open' });
+      const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = chrome.runtime.getURL('theme.css');
+      const dialog = document.createElement('dialog'); dialog.className = 'sn-dialog';
+      const heading = document.createElement('h2'); heading.id = 'sn-dialog-title'; heading.textContent = title;
+      const description = document.createElement('p'); description.textContent = detail;
+      dialog.setAttribute('aria-labelledby', heading.id); dialog.append(heading, description);
+      const actions = document.createElement('div'); actions.className = 'sn-dialog-actions';
+      const cancel = document.createElement('button'); cancel.textContent = text(settings, 'cancel'); cancel.autofocus = true;
+      const yes = document.createElement('button'); yes.className = 'danger'; yes.textContent = accept;
+      let settled = false;
+      const finish = value => { if (settled) return; settled = true; signal?.removeEventListener('abort', abort); dialog.close(); host.remove(); if (previous?.isConnected) previous.focus?.(); resolve(value); };
+      const abort = () => finish(false);
+      cancel.addEventListener('click', () => finish(false)); yes.addEventListener('click', () => finish(true));
+      dialog.addEventListener('cancel', event => { event.preventDefault(); finish(false); });
+      actions.append(cancel, yes); dialog.append(actions); shadow.append(link, dialog); document.documentElement.append(host);
+      dialog.showModal(); cancel.focus();
+      if (signal?.aborted) finish(false); else signal?.addEventListener('abort', abort, { once: true });
+    });
+  }
+  async function diagnostics() {
+    const { actLog = [], syrinSyncStatus } = await chrome.storage.local.get({ actLog: [], syrinSyncStatus: null });
+    return JSON.stringify({ product: 'Syrin Next', version: chrome.runtime.getManifest().version, generatedAt: new Date().toISOString(), sync: syrinSyncStatus?.state || 'unknown', events: actLog.slice(-50).map(event => ({ at: new Date(event.t).toISOString(), kind: event.k, platform: event.site })), redacted: ['URLs', 'authors', 'titles', 'account identifiers', 'message details'] }, null, 2);
+  }
+  function link(raw, label) {
+    const url = SyrinNext.cleanPage(raw);
+    const element = document.createElement(url ? 'a' : 'span'); element.className = 'title'; element.textContent = label;
+    if (url) { element.href = url; element.target = '_blank'; element.rel = 'noopener noreferrer'; }
+    return element;
+  }
+  function setText(element, value) {
+    if (element && element.textContent !== String(value)) element.textContent = String(value);
+  }
+  function revealSection(id) {
+    const target = document.getElementById(id);
+    if (!target) return;
+    for (let element = target; element; element = element.parentElement) if (element instanceof HTMLDetailsElement) element.open = true;
+    target.scrollIntoView();
+  }
+  globalThis.SyrinUI = Object.freeze({ text, translate, confirm, diagnostics, link, setText, revealSection });
+})();

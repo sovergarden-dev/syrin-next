@@ -1,0 +1,73 @@
+(() => {
+  'use strict';
+  const defaults = Object.freeze({
+    enabled: true, autoNext: true, facebook: true, instagram: false, x: false, tiktok: false, youtube: false,
+    hud: true, backgroundPlay: false, shortcuts: true, skipSeen: false, autoPip: false,
+    holdFast: true, liteMode: false, durFilter: false, durMin: 0, durMax: 0,
+    adSkip: true, introSkip: 0, endOffset: 0, bulkLimit: 100, fileTemplate: '',
+    copyrightMutedSkip: false, showSkipBadge: true, debug: false,
+    playbackRate: 1, collectDownloads: false, advancedLibrary: false, language: 'auto'
+  });
+  const platforms = Object.freeze({
+    facebook: { name: 'Facebook Reels', hosts: ['facebook.com', 'www.facebook.com', 'm.facebook.com'], path: /^\/reels?(?:\/|$)/i },
+    instagram: { name: 'Instagram Reels', hosts: ['www.instagram.com'], path: /^\/(?:reels?|p)(?:\/|$)/i },
+    tiktok: { name: 'TikTok', hosts: ['www.tiktok.com', 'm.tiktok.com'], path: /^\// },
+    youtube: { name: 'YouTube Shorts', hosts: ['www.youtube.com', 'm.youtube.com'], path: /^\/shorts(?:\/|$)/i },
+    x: { name: 'X Videos', hosts: ['x.com', 'twitter.com'], path: /^\/(?:i\/videos|[^/]+\/status)(?:\/|$)/i }
+  });
+  function siteOf(raw) {
+    try { const url = new URL(raw); return url.protocol === 'https:' ? Object.keys(platforms).find(site => platforms[site].hosts.includes(url.hostname)) || null : null; }
+    catch { return null; }
+  }
+  function relevant(raw) { const site = siteOf(raw); return !!site && platforms[site].path.test(new URL(raw).pathname); }
+  function enabledOnSite(settings, site) { return !!(settings.enabled && site && settings[site] !== false); }
+  function enabled(settings, raw) { return enabledOnSite(settings, siteOf(raw)); }
+  function typing(doc = document) {
+    let element = doc.activeElement;
+    while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
+    if (!element || element === doc.body) return false;
+    const tag = element.tagName?.toLowerCase();
+    if (tag === 'textarea' || tag === 'select') return true;
+    if (tag === 'input') return !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'file', 'color'].includes(element.type);
+    return !!(element.isContentEditable || element.getAttribute?.('role') === 'textbox');
+  }
+  function click(element) {
+    if (!element?.isConnected || typeof element.click !== 'function') return false;
+    const rect = element.getBoundingClientRect();
+    const options = { bubbles: true, cancelable: true, composed: true, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2, button: 0 };
+    for (const [name, Constructor] of [['pointerdown', globalThis.PointerEvent], ['mousedown', globalThis.MouseEvent], ['pointerup', globalThis.PointerEvent], ['mouseup', globalThis.MouseEvent]]) {
+      if (Constructor) element.dispatchEvent(new Constructor(name, options));
+    }
+    element.click();
+    return true;
+  }
+  function language(settings = {}) { return ['en', 'vi'].includes(settings.language) ? settings.language : (globalThis.navigator?.language || 'en').startsWith('vi') ? 'vi' : 'en'; }
+  function text(settings, vi, en) { return language(settings) === 'vi' ? vi : en; }
+  function facebookProfile(raw) {
+    try {
+      const url = new URL(raw, 'https://www.facebook.com');
+      if (!/^(www\.|m\.)?facebook\.com$/.test(url.hostname) || url.protocol !== 'https:') return null;
+      if (url.pathname === '/profile.php') {
+        const id = url.searchParams.get('id');
+        return /^\d+$/.test(id || '') ? { key: `id:${id}`, url: `https://www.facebook.com/profile.php?id=${id}` } : null;
+      }
+      const parts = url.pathname.split('/').filter(Boolean);
+      const reserved = ['reel', 'reels', 'watch', 'settings', 'groups', 'events', 'marketplace', 'share', 'sharer.php', 'help', 'home.php', 'login', 'photo', 'photos', 'stories', 'gaming', 'friends', 'notifications', 'messages'];
+      if (parts.length !== 1 || reserved.includes(parts[0].toLowerCase()) || !/^[a-z0-9.]+$/i.test(parts[0])) return null;
+      if (/^\d+$/.test(parts[0])) return { key: `id:${parts[0]}`, url: `https://www.facebook.com/profile.php?id=${parts[0]}` };
+      return { key: parts[0].toLowerCase(), url: `https://www.facebook.com/${parts[0]}` };
+    } catch { return null; }
+  }
+  function cleanPage(raw) {
+    try { const url = new URL(raw); if (!siteOf(raw)) return null; const profileId = url.pathname === '/profile.php' ? url.searchParams.get('id') : null; url.search = ''; if (/^\d+$/.test(profileId || '')) url.searchParams.set('id', profileId); url.hash = ''; return url.href; }
+    catch { return null; }
+  }
+  function bytes(key, value) { return new TextEncoder().encode(key + JSON.stringify(value)).length; }
+  function serialize() {
+    let pending = Promise.resolve();
+    return task => { const result = pending.then(task, task); pending = result.catch(() => {}); return result; };
+  }
+  const origins = site => (platforms[site]?.hosts || []).map(host => `https://${host}/*`);
+  const scripts = ['shared.js', 'ui.js', 'content.js', 'facebook.js', 'media.js', 'features.js'];
+  globalThis.SyrinNext = Object.freeze({ defaults, platforms, siteOf, relevant, enabled, enabledOnSite, typing, click, language, text, facebookProfile, cleanPage, bytes, serialize, origins, scripts });
+})();

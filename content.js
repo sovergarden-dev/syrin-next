@@ -3,44 +3,17 @@
   window.__autoNextInjected = true;
 
   const DEFAULTS = {
-    enabled: true,
-    facebook: true,
-    instagram: true,
-    x: true,
-    tiktok: true,
-    youtube: true,
-    skipSeen: false,
-    durFilter: false,
-    durMin: 0,
-    durMax: 0,
-    // Tự lướt qua clip quảng cáo/được tài trợ.
-    adSkip: true,
-    // Tua qua N giây đầu mỗi clip (0 = tắt).
-    introSkip: 0,
-    // Tùy chỉnh thời điểm chuyển clip (giây): âm = chuyển sớm N giây trước
-    // khi clip hết; dương = đợi thêm N giây sau khi clip hết; 0 = đúng lúc hết.
-    endOffset: -0.5,
-    // Fallback advance window (seconds) when the tab is hidden and the native
-    // 'ended' event may be throttled.
-    hiddenEndThresholdMs: 250,
-    // In the foreground we wait for the true end so we never cut a clip short.
-    visibleEndThresholdMs: 50,
-    // Cooldown between two advances so overlapping signals can't double-skip.
-    cooldownMs: 1600,
-    // How long we wait to confirm a single strategy worked before trying the next.
-    // 900ms tỏ ra quá ngắn trên máy/mạng chậm — điều hướng "về đích" trễ làm
-    // extension bắn thêm chiến lược nữa → nhảy liền 2 clip.
-    confirmWindowMs: 1300,
-    confirmPollMs: 90,
-    useKeyboardFallback: true,
-    useButtonFallback: true,
-    useSwipeFallback: true,
-    copyrightMutedSkip: false,
-    showSkipBadge: true,
-    debug: false
+    ...SyrinNext.defaults,
+    hiddenEndThresholdMs: 250, visibleEndThresholdMs: 50,
+    cooldownMs: 1600, confirmWindowMs: 1300, confirmPollMs: 90,
+    useKeyboardFallback: true, useButtonFallback: true, useSwipeFallback: true
   };
 
   let settings = { ...DEFAULTS };
+  let settingsLoaded = false;
+  const videoRegistry = new Set();
+  let activeCache = null;
+  let activeCacheAt = 0;
   const seenVideos = new WeakSet();
   const endedGuard = new WeakMap();
   const lastTimeMap = new WeakMap();
@@ -59,7 +32,7 @@
   let lastUserInputAt = 0;
   for (const evName of ['wheel', 'keydown', 'pointerdown', 'touchstart']) {
     try {
-      window.addEventListener(evName, (e) => { if (e.isTrusted) lastUserInputAt = Date.now(); }, { capture: true, passive: true });
+      window.addEventListener(evName, (e) => { if (e.isTrusted) { lastUserInputAt = Date.now(); navigationGeneration++; } }, { capture: true, passive: true });
     } catch {}
   }
   // GHI NHỚ CÁCH ĐIỀU HƯỚNG ĐÃ ĂN cho từng nền tảng: lần chuyển sau dùng
@@ -84,67 +57,73 @@
     } catch {}
   }
   let advancing = false;
+  let navigationGeneration = 0;
+  let snoozeUntil = 0;
+  let previousClip = null;
+  let navigationStatus = 'ready';
+  const actionHolds = new Set();
+  const clipSubscribers = new Set();
+  const notifyClipChange = () => { for (const listener of clipSubscribers) listener(); };
+  const originalLoops = new Map();
   // Hẹn giờ "chuyển trễ + giây" (tùy chọn endOffset dương).
   let endDelayTimer = null;
   let endDelayKey = null;
   let currentUrl = location.href;
 
   const host = location.hostname;
-  const isFacebook = /(^|\.)facebook\.com$/i.test(host);
-  const isInstagram = /(^|\.)instagram\.com$/i.test(host);
-  const isX = /(^|\.)(x|twitter)\.com$/i.test(host);
-  const isTikTok = /(^|\.)tiktok\.com$/i.test(host);
-  const isYouTube = /(^|\.)youtube\.com$/i.test(host);
+  const platform = SyrinNext.siteOf(location.href);
+  const isFacebook = platform === 'facebook';
+  const isInstagram = platform === 'instagram';
+  const isX = platform === 'x';
+  const isTikTok = platform === 'tiktok';
+  const isYouTube = platform === 'youtube';
 
   function log(...args) {
-    if (settings.debug) console.log('[AutoNext]', ...args);
+    if (settings.debug) console.log('[Syrin Next]', ...args);
   }
 
-  function siteEnabled() {
-    if (!settings.enabled) return false;
-    if (isFacebook) return settings.facebook !== false;
-    if (isInstagram) return settings.instagram !== false;
-    if (isX) return settings.x !== false;
-    if (isTikTok) return settings.tiktok !== false;
-    if (isYouTube) return settings.youtube !== false;
-    return false;
+  function automationEnabled(reason = 'ended') {
+    const option = reason === 'ad-skip' ? 'adSkip' : 'autoNext';
+    return settingsLoaded && settings[option] !== false && Date.now() >= snoozeUntil && SyrinNext.enabledOnSite(settings, platform);
   }
 
-  function onFacebookReelPage() {
-    return /\/reels?\//i.test(location.pathname);
-  }
-
-  function onInstagramReelPage() {
-    return /\/(?:reels?|p)\//i.test(location.pathname);
-  }
-
-  function onXVideoPage() {
-    return /\/(?:i\/videos|.*\/status)/i.test(location.pathname);
-  }
-
-  function onYouTubeShortsPage() {
-    return /\/shorts\//i.test(location.pathname);
-  }
-
-  function pageIsRelevant() {
-    if (isFacebook) return onFacebookReelPage();
-    if (isInstagram) return onInstagramReelPage();
-    if (isX) return onXVideoPage();
-    if (isTikTok) return true;
-    if (isYouTube) return onYouTubeShortsPage();
-    return false;
-  }
+  function pageIsRelevant() { return !!SyrinNext.platforms[platform]?.path.test(location.pathname); }
 
   chrome.storage?.sync?.get(DEFAULTS, (stored) => {
     settings = { ...DEFAULTS, ...stored };
+    settingsLoaded = true;
+    updateObservation();
+    handleClipEntry();
     log('settings loaded', settings);
   });
 
   chrome.storage?.onChanged?.addListener((changes, area) => {
+    if (area === 'local' && changes.snoozeUntil) {
+      snoozeUntil = Number(changes.snoozeUntil.newValue) || 0;
+      if (Date.now() < snoozeUntil) { for (const [video, loop] of originalLoops) if (video.isConnected) video.loop = loop; originalLoops.clear(); }
+      navigationGeneration++;
+      clearTimeout(endDelayTimer);
+      endDelayTimer = null;
+      scheduleAdChecks();
+      return;
+    }
     if (area !== 'sync') return;
+    if (!Object.keys(changes).some(key => key in DEFAULTS)) return;
     for (const [key, { newValue }] of Object.entries(changes)) {
+      if (!(key in DEFAULTS)) continue;
       settings[key] = newValue;
     }
+    if (!automationEnabled()) {
+      for (const [video, loop] of originalLoops) if (video.isConnected) video.loop = loop;
+      originalLoops.clear();
+      clearTimeout(endDelayTimer);
+      endDelayTimer = null;
+    }
+    if (['enabled', 'autoNext', 'adSkip', platform].some(key => key in changes)) { navigationGeneration++; navigationStatus = 'ready'; }
+    if (['enabled', 'adSkip', platform].some(key => key in changes)) scheduleAdChecks();
+    updateObservation();
+    clearTimeout(tickTimer);
+    scheduleTick();
     log('settings updated', settings);
   });
 
@@ -161,7 +140,10 @@
         ok: true,
         site: isFacebook ? 'facebook' : isInstagram ? 'instagram' : isX ? 'x' : isTikTok ? 'tiktok' : isYouTube ? 'youtube' : 'other',
         relevant: pageIsRelevant(),
-        enabled: siteEnabled()
+        enabled: automationEnabled() || automationEnabled('ad-skip'),
+        state: window.__autoNextApi?.status(),
+        clip: currentClipId(),
+        snoozeUntil
       });
       return true;
     }
@@ -174,7 +156,7 @@
     } catch {}
   }
   safePing();
-  setInterval(safePing, 25000);
+  chrome.storage?.local?.get({ snoozeUntil: 0 }, stored => { snoozeUntil = Number(stored.snoozeUntil) || 0; });
 
   // ---- seen-skip (bỏ qua clip đã xem) -----------------------------------
   // Clip IDs are remembered locally (per device). A clip counts as "seen"
@@ -261,7 +243,6 @@
 
   // ---- buffering guard (mạng chậm) ---------------------------------------
   // Video đang buffering nghĩa là clip chưa chắc đã tải xong — tạm hoãn
-  // seen-skip / marathon-skip để không lướt nhầm, thử lại t����i đa ~5,6 giây.
   const bufferingSince = new WeakMap();
   function activeBuffering() {
     const v = getActiveVideo();
@@ -271,7 +252,7 @@
   }
   function deferWhileBuffering(fn, tries) {
     if (!activeBuffering() || (tries || 0) >= 8) { fn(); return; }
-    log('video đang buffering — hoãn tự lướt');
+    log('buffering: deferring navigation');
     setTimeout(() => deferWhileBuffering(fn, (tries || 0) + 1), 700);
   }
 
@@ -280,35 +261,22 @@
   // hoãn tự chuyển clip; rời ô nhập (gõ xong) mới chuyển tiếp. Ô bình luận
   // của Facebook/TikTok là contenteditable hoặc role=textbox nên kiểm tra cả
   // hai; đi sâu vào shadow root để bắt cả ô nhập trong shadow DOM.
-  function isTyping() {
-    try {
-      let el = document.activeElement;
-      while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
-      if (!el || el === document.body) return false;
-      const tag = (el.tagName || '').toLowerCase();
-      if (tag === 'textarea' || tag === 'select') return true;
-      if (tag === 'input') {
-        const t = (el.type || 'text').toLowerCase();
-        return !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'file', 'color'].includes(t);
-      }
-      return !!(el.isContentEditable || (el.getAttribute && el.getAttribute('role') === 'textbox'));
-    } catch { return false; }
-  }
+  function isTyping() { return SyrinNext.typing(document); }
   let typingWait = false;
   let typingToastAt = 0;
   function deferWhileTyping(video, reason) {
     if (typingWait) return;
     typingWait = true;
-    log('đang gõ — hoãn tự lướt (' + reason + ')');
+    log('typing: deferring navigation (' + reason + ')');
     // Nhắc nhẹ tối đa 1 lần/15s để người dùng biết vì sao clip chưa chuyển.
     if (Date.now() - typingToastAt > 15000) {
       typingToastAt = Date.now();
-      try { window.__anToast?.('\u2328\uFE0F Đang gõ — sẽ chuyển clip khi bạn gõ xong'); } catch {}
+      try { window.__anToast?.(SyrinNext.text(settings, "⌨️ Đang gõ — sẽ chuyển clip khi bạn gõ xong", "Typing: the clip will advance when you finish")); } catch {}
     }
     const startedAt = Date.now();
     const timer = setInterval(() => {
       // Dừng chờ nếu đã sang clip khác / tắt site / quá 10 phút (an toàn).
-      const stale = !siteEnabled() || !pageIsRelevant() || getActiveVideo() !== video || Date.now() - startedAt > 600000;
+      const stale = !automationEnabled(reason) || !pageIsRelevant() || getActiveVideo() !== video || Date.now() - startedAt > 600000;
       if (stale) { typingWait = false; clearInterval(timer); return; }
       if (!isTyping()) {
         typingWait = false;
@@ -355,26 +323,8 @@
     });
   }
 
-  // ---- author detection (cho chế độ Marathon tác giả) --------------------
-  // Các path hệ thống của Facebook — không phải trang cá nhân/fanpage.
-  const FB_SYS_PATHS = new Set(['reel', 'reels', 'watch', 'video', 'videos', 'stories', 'groups', 'events', 'marketplace', 'gaming', 'games', 'live', 'friends', 'memories', 'saved', 'pages', 'bookmarks', 'notifications', 'messages', 'search', 'hashtag', 'help', 'settings', 'privacy', 'policies', 'login', 'sharer', 'share', 'photo', 'photos', 'me', 'ads', 'business', 'about', 'legal', 'terms', 'places', 'recover', 'reg', 'dialog', 'plugins', 'intl', 'browse', 'findfriends', 'fundraisers', 'jobs', 'news', 'payments', 'support', 'crisisresponse', 'offers', 'people', 'public', 'topic', 'media', 'mediaset', 'home']);
-  function fbProfileKeyFromHref(href) {
-    if (!href) return null;
-    let u;
-    try { u = new URL(href, location.origin); } catch { return null; }
-    if (!/(^|\.)facebook\.com$/i.test(u.hostname)) return null;
-    // Dạng /profile.php?id=123 (tài khoản không có username)
-    if (u.pathname === '/profile.php') {
-      const id = u.searchParams.get('id') || '';
-      return /^\d+$/.test(id) ? ('id:' + id) : null;
-    }
-    // Dạng /ten.nguoi.dung — đúng 1 đoạn path, tối thiểu 3 ký tự.
-    const m = u.pathname.match(/^\/([A-Za-z0-9][A-Za-z0-9.\-_]{2,})\/?$/);
-    if (!m) return null;
-    const name = m[1].toLowerCase();
-    if (FB_SYS_PATHS.has(name) || name.endsWith('.php')) return null;
-    return name;
-  }
+  function fbProfileKeyFromHref(href) { return SyrinNext.facebookProfile(href)?.key || null; }
+
   function currentAuthor() {
     try {
       if (isTikTok) {
@@ -422,43 +372,15 @@
         }
         return null;
       }
-      // Facebook Reels: DOM bị làm rối, nhưng overlay của reel luôn có link
-      // avatar/tên tác giả trỏ về trang cá nhân hoặc fanpage. Quét link trong
-      // khối chứa video đang phát — không leo quá rộng để tránh dính link
-      // trang cá nhân của chính mình ở thanh điều hướng bên trái.
-      const v = getActiveVideo();
-      if (!v) return null;
-      const vr = v.getBoundingClientRect();
-      let scope = v;
-      for (let i = 0; i < 9 && scope.parentElement; i++) {
-        const p = scope.parentElement;
-        let r = null;
-        try { r = p.getBoundingClientRect(); } catch {}
-        // Dừng trước khi phạm vi phình to bằng cả trang (chừa chỗ cho panel
-        // m�� tả/bình luận bên phải rộng ~560px của giao diện Reels).
-        if (r && r.width > 0 && (r.width > vr.width + 560 || r.width >= (window.innerWidth || 1e9) * 0.95)) break;
-        scope = p;
+      const scope = containerFor(getActiveVideo());
+      if (!scope) return null;
+      const authors = new Set();
+      for (const anchor of scope.querySelectorAll('a[href]')) {
+        if (anchor.closest('[role="comment"], [data-ad-preview="message"], [data-testid*="caption"]')) continue;
+        const key = fbProfileKeyFromHref(anchor.href);
+        if (key && (anchor.textContent || anchor.getAttribute('aria-label') || '').trim()) authors.add(key);
       }
-      if (scope.querySelectorAll) {
-        for (const l of scope.querySelectorAll('a[href]')) {
-          const k = fbProfileKeyFromHref(l.getAttribute('href'));
-          if (k) return k;
-        }
-      }
-      // Dự phòng: mò chủ sở hữu reel trong dữ liệu JSON của trang, neo theo
-      // id reel hiện tại để không nhầm với reel khác đã tải trước đó.
-      const mid = location.pathname.match(/\/reels?\/(\d+)/);
-      if (mid) {
-        for (const sc of document.querySelectorAll('script')) {
-          const txt = sc.textContent || '';
-          const at = txt.indexOf(mid[1]);
-          if (at === -1) continue;
-          const near = txt.slice(Math.max(0, at - 20000), at + 20000);
-          const mo = near.match(/"owner"\s*:\s*\{\s*"__typename"\s*:\s*"(?:User|Page)"\s*,\s*"id"\s*:\s*"(\d+)"/);
-          if (mo) return 'id:' + mo[1];
-        }
-      }
-      return null;
+      return authors.size === 1 ? [...authors][0] : null;
     } catch {
       return null;
     }
@@ -474,7 +396,7 @@
     mar.skips = (mar.skips || 0) + 1;
     if (mar.skips > 12) {
       window.__anMarathon = null;
-      try { window.__anToast?.('Marathon: không gặp clip của ' + mar.author + ' gần đây — đã tắt', 3400); } catch {}
+      try { window.__anToast?.(SyrinNext.text(settings, "Marathon: không gặp clip của ", "Marathon: no recent clips from ") + mar.author + SyrinNext.text(settings, " gần đây — đã tắt", " were found. Marathon is off."), 3400); } catch {}
       try { window.__anMarathonSync?.(); } catch {}
       return;
     }
@@ -489,7 +411,7 @@
   // Called whenever we land on a clip (startup + every SPA url change).
   let lastEntryId = null;
   function handleClipEntry() {
-    if (!siteEnabled() || !pageIsRelevant()) return;
+    if (!settingsLoaded || !SyrinNext.enabledOnSite(settings, platform) || !pageIsRelevant()) return;
     // URL đổi lặt vặt (thêm/bớt tham số, fbclid…) nhưng vẫn là CLIP ĐANG XEM:
     // không xử lý lại từ đầu. Trước đây sau ~3s clip bị đánh dấu "đã xem",
     // lần xử lý lại kế tiếp tưởng là clip mới-đã-xem và tự lướt qua CHÍNH
@@ -498,6 +420,9 @@
     if (entryId && entryId === lastEntryId) return;
     const prevEntryId = lastEntryId;
     lastEntryId = entryId;
+    navigationStatus = 'ready';
+    notifyClipChange();
+    if (!automationEnabled() && !automationEnabled('ad-skip')) return;
     const nowT = Date.now();
     lastEntryAt = nowT;
     // PHÁT HIỆN LƯỚT QUÁ ĐÀ: ngay sau 1 lần chuyển của extension mà ID clip
@@ -515,12 +440,14 @@
       lastLandId = entryId;
       lastLandAt = nowT;
       log('double-land detected — rolling back one clip');
-      try { window.__anToast?.('\u21A9 Lỡ lướt quá 1 clip — đã tự quay lại'); } catch {}
+      try { window.__anToast?.(SyrinNext.text(settings, "↩ Lỡ lướt quá 1 clip — đã tự quay lại", "Returned to the clip skipped during a double transition")); } catch {}
       pressPrevKey();
       return;
     }
     lastLandId = entryId;
     lastLandAt = nowT;
+    scheduleAdChecks();
+    if (!automationEnabled()) return;
     clearTimeout(marathonTimer);
     if (window.__anMarathon) {
       // Thông tin tác giả có thể render sau khi URL đổi (nhất là YouTube).
@@ -528,7 +455,6 @@
     }
     clearTimeout(blockTimer);
     if (blockedKeys.size || blockedKw.length) blockTimer = setTimeout(blockCheck, isTikTok ? 200 : 750);
-    scheduleAdChecks();
     // Sang clip mới — hủy hẹn giờ "chuyển trễ + giây" còn treo của clip trước.
     clearTimeout(endDelayTimer);
     endDelayTimer = null;
@@ -544,13 +470,14 @@
       const wait = Math.max(0, settings.cooldownMs - (Date.now() - lastAdvanceAt)) + 250;
       setTimeout(() => {
         if (currentClipId() !== id || window.__anLoopHold || window.__anFavPlayback) return;
-        try { window.__anToast?.('\u23ED Clip đã xem — lướt qua'); } catch {}
+        try { window.__anToast?.(SyrinNext.text(settings, "⏭ Clip đã xem — lướt qua", "Skipping a previously watched clip")); } catch {}
         deferWhileBuffering(() => {
           if (currentClipId() === id && !window.__anFavPlayback) goNext(getActiveVideo(), 'seen-skip');
         });
       }, wait);
       return;
     }
+    if (!settings.skipSeen) return;
     seenMarkTimer = setTimeout(() => {
       if (currentClipId() === id) markSeen(id);
     }, SEEN_MARK_AFTER_MS);
@@ -570,12 +497,12 @@
     }
     // Quét chữ quanh video (leo tối đa 8 cấp cha) — chỉ node lá, chữ ngắn,
     // phải TRÙNG KHỚP cả cụm để không nhầm với caption/bình luận chứa từ đó.
-    let scope = v;
-    for (let i = 0; i < 8 && scope.parentElement; i++) scope = scope.parentElement;
+    const scope = currentContext()?.container;
+    if (!scope) return false;
     let els;
     try { els = scope.querySelectorAll('span,div,a,p,strong,b'); } catch { return false; }
     for (const el of els) {
-      if (el.childElementCount > 0) continue;
+      if (el.childElementCount > 0 || el.closest('[data-ad-preview="message"], [data-testid*="caption"], [role="comment"], [contenteditable="true"]')) continue;
       const t = (el.textContent || '').trim().toLowerCase();
       if (!t || t.length > 24 || !AD_LABELS.includes(t)) continue;
       const r = el.getBoundingClientRect();
@@ -587,12 +514,12 @@
   let adToastAt = 0;
   function adCheck() {
     if (settings.adSkip === false || window.__anLoopHold || window.__anFavPlayback) return;
-    if (!siteEnabled() || !pageIsRelevant()) return;
+    if (!automationEnabled('ad-skip') || !pageIsRelevant()) return;
     if (!adLabelVisible()) return;
     log('sponsored clip — skipping');
     if (Date.now() - adToastAt > 3000) {
       adToastAt = Date.now();
-      try { window.__anToast?.('\uD83D\uDCE2 Clip được tài trợ — lướt qua'); } catch {}
+      try { window.__anToast?.(SyrinNext.text(settings, "📢 Clip được tài trợ — lướt qua", "Skipping a sponsored Reel")); } catch {}
     }
     deferWhileBuffering(() => {
       if (adLabelVisible()) goNext(getActiveVideo(), 'ad-skip');
@@ -600,6 +527,7 @@
   }
   function scheduleAdChecks() {
     adTimers.forEach(clearTimeout);
+    if (!automationEnabled('ad-skip')) { adTimers = []; return; }
     adTimers = [600, 1600, 3200].map((ms) => setTimeout(adCheck, ms));
   }
 
@@ -646,6 +574,26 @@
     return rect.bottom > 0 && rect.top < (window.innerHeight || document.documentElement.clientHeight);
   }
 
+  function containerFor(video) {
+    if (!video) return null;
+    const semantic = video.closest('article, [role="article"], [data-reel-id]');
+    if (semantic && semantic.querySelectorAll('video').length === 1) return semantic;
+    let container = video.parentElement || video;
+    const bounds = video.getBoundingClientRect();
+    for (let depth = 0; depth < 8 && container.parentElement; depth++) {
+      const parent = container.parentElement;
+      const rect = parent.getBoundingClientRect();
+      if (parent.querySelectorAll('video').length > 1 || rect.width > bounds.width + 560 || rect.height > bounds.height * 1.5 + 120) break;
+      container = parent;
+    }
+    return container;
+  }
+  function currentContext() {
+    const video = getActiveVideo();
+    if (!video) return null;
+    return { id: currentClipId(), url: currentClipUrl(), video, container: containerFor(video), author: currentAuthor(), title: document.title || '', source: video.currentSrc || video.src || '' };
+  }
+
   function visibleArea(el) {
     const rect = el.getBoundingClientRect();
     const vw = window.innerWidth || document.documentElement.clientWidth;
@@ -656,18 +604,14 @@
   }
 
   function getActiveVideo() {
-    const videos = Array.from(document.querySelectorAll('video'));
-    if (videos.length === 0) return null;
-
-    const playing = videos
-      .filter((v) => !v.paused && !v.ended && v.readyState >= 2)
-      .sort((a, b) => visibleArea(b) - visibleArea(a));
-    if (playing.length > 0) return playing[0];
-
-    const visible = videos
-      .filter((v) => isVisible(v))
-      .sort((a, b) => visibleArea(b) - visibleArea(a));
-    return visible[0] || videos[0] || null;
+    if (activeCache?.isConnected && Date.now() - activeCacheAt < 100) return activeCache;
+    for (const video of videoRegistry) if (!video.isConnected) { videoRegistry.delete(video); originalLoops.delete(video); }
+    if (!videoRegistry.size) document.querySelectorAll('video').forEach(video => videoRegistry.add(video));
+    const videos = [...videoRegistry];
+    const visible = videos.length === 1 ? videos : videos.filter(isVisible).sort((a, b) => visibleArea(b) - visibleArea(a));
+    activeCache = visible[0] || videos.find(video => !video.paused && !video.ended && video.readyState >= 2) || videos[0] || null;
+    activeCacheAt = Date.now();
+    return activeCache;
   }
 
   // ---- advance confirmation ---------------------------------------------
@@ -700,6 +644,7 @@
   function snapshot() {
     const v = getActiveVideo();
     return {
+      id: currentClipId(),
       url: location.href,
       el: v,
       src: v ? (v.currentSrc || v.src || '') : '',
@@ -710,7 +655,8 @@
 
   function advancedFrom(before) {
     if (!before) return false;
-    if (location.href !== before.url) return true;
+    const id = currentClipId();
+    if (id && before.id) return id !== before.id;
     const v = getActiveVideo();
     if (!v) return false;
     if (v !== before.el) return true;
@@ -718,10 +664,11 @@
     return false;
   }
 
-  async function waitForAdvance(before, timeoutMs) {
+  async function waitForAdvance(before, timeoutMs, valid = () => true) {
     const start = Date.now();
     while (Date.now() - start < timeoutMs) {
       await sleep(settings.confirmPollMs);
+      if (!valid()) return false;
       if (advancedFrom(before)) return true;
     }
     return false;
@@ -739,10 +686,11 @@
       v.currentTime > 0.15 && v.currentTime < before.t - 0.75
     );
   }
-  async function waitForAdvanceOrReplay(before, timeoutMs) {
+  async function waitForAdvanceOrReplay(before, timeoutMs, valid = () => true) {
     const start = Date.now();
     while (Date.now() - start < timeoutMs) {
       await sleep(settings.confirmPollMs);
+      if (!valid()) return 'cancelled';
       if (advancedFrom(before)) return 'advanced';
       if (replayingAtOrigin(before)) return 'replaying';
     }
@@ -789,28 +737,7 @@
     log('pressed ArrowUp (rollback one clip)');
   }
 
-  function realClick(el) {
-    if (!el) return false;
-    try {
-      const rect = el.getBoundingClientRect();
-      const x = rect.left + rect.width / 2;
-      const y = rect.top + rect.height / 2;
-      const base = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, button: 0 };
-      el.dispatchEvent(new PointerEvent('pointerdown', base));
-      el.dispatchEvent(new MouseEvent('mousedown', base));
-      el.dispatchEvent(new PointerEvent('pointerup', base));
-      el.dispatchEvent(new MouseEvent('mouseup', base));
-      el.dispatchEvent(new MouseEvent('click', base));
-      return true;
-    } catch {
-      try {
-        if (typeof el.click === 'function') el.click();
-        return true;
-      } catch {
-        return false;
-      }
-    }
-  }
+  function realClick(el) { return SyrinNext.click(el); }
 
   function findFacebookNextButton() {
     const labels = [
@@ -1042,15 +969,14 @@
   function showSkipBadge(reason) {
     if (settings.showSkipBadge === false) return;
     const REASON_LABELS = {
-      'blocked-skip': '🚫 Tự lướt: Kênh trong danh sách chặn',
-      'keyword-skip': '🚫 Tự lướt: Tiêu đề chứa từ khóa bị chặn',
-      'ad-skip': '📢 Tự lướt: Video quảng cáo',
-      'watchdog-rescue': '⏱️ Tự lướt: Cứu hộ video bị đứng',
-      'copyright-audio-skip': '🔇 Tự lướt: Nhạc bị tắt do bản quyền',
-      'seen-skip': '👁️ Tự lướt: Video đã xem trước đó',
-      'duration-skip': '⌛ Tự lướt: Thời lượng ngoài phạm vi',
-      'marathon-skip': '🏃 Tự lướt: Không khớp tác giả Marathon',
-      'error-skip': '⚠️ Tự lướt: Video gặp sự cố phát'
+      'blocked-skip': SyrinNext.text(settings, "🚫 Tự lướt: Kênh trong danh sách chặn", "Skipping an author on your skip list"),
+      'keyword-skip': SyrinNext.text(settings, "🚫 Tự lướt: Tiêu đề chứa từ khóa bị chặn", "Skipping a title that matches your keyword filter"),
+      'ad-skip': SyrinNext.text(settings, "📢 Tự lướt: Video quảng cáo", "Skipping a sponsored clip"),
+      'copyright-audio-skip': SyrinNext.text(settings, "🔇 Tự lướt: Nhạc bị tắt do bản quyền", "Skipping a clip with removed audio"),
+      'seen-skip': SyrinNext.text(settings, "👁️ Tự lướt: Video đã xem trước đó", "Skipping a previously watched clip"),
+      'duration-skip': SyrinNext.text(settings, "⌛ Tự lướt: Thời lượng ngoài phạm vi", "Skipping a clip outside your duration range"),
+      'marathon-skip': SyrinNext.text(settings, "🏃 Tự lướt: Không khớp tác giả Marathon", "Skipping a different author in Marathon mode"),
+      'error-skip': SyrinNext.text(settings, "⚠️ Tự lướt: Video gặp sự cố phát", "Moving past a playback error")
     };
     const label = REASON_LABELS[reason];
     if (!label) return;
@@ -1079,7 +1005,9 @@
   // the clip actually changed before trying the next one. This guarantees we
   // never fire two navigations for one clip end (the Facebook double-skip bug).
   async function goNext(video, reason) {
-    if (!siteEnabled() || !pageIsRelevant()) return;
+    if (actionHolds.size) return;
+    if (!settingsLoaded || !SyrinNext.enabledOnSite(settings, platform) || !pageIsRelevant()) return;
+    if (reason !== 'manual' && !automationEnabled(reason)) return;
     if (reason !== 'manual' && window.__anLoopHold) return;
     // Đang phát lần lượt danh sách yêu thích — features.js tự điều hướng.
     if (reason !== 'manual' && window.__anFavPlayback) return;
@@ -1095,15 +1023,15 @@
       return;
     }
     advancing = true;
+    const generation = ++navigationGeneration;
+    const valid = () => generation === navigationGeneration && SyrinNext.enabledOnSite(settings, platform) && pageIsRelevant() && (reason === 'manual' || automationEnabled(reason));
+    previousClip = currentClipUrl();
+    navigationStatus = 'advancing';
     lastAdvanceAt = Date.now();
     advanceFromId = currentClipId();
     advanceFiredAt = Date.now();
     log('advance start:', reason);
     showSkipBadge(reason);
-
-    try {
-      chrome.runtime?.sendMessage?.({ type: 'AUTONEXT_GOTO_NEXT' }, () => void chrome.runtime.lastError);
-    } catch {}
 
     try {
       const strategies = buildStrategies(video);
@@ -1114,6 +1042,7 @@
       // 1 mốc gốc thì mọi hiệu ứng tới muộn đều được nhận ra và dừng lại.
       const origin = snapshot();
       for (const strat of strategies) {
+        if (!valid()) return;
         if (advancedFrom(origin)) {
           log('advance landed late — stopping further strategies');
           lastAdvanceAt = Date.now();
@@ -1129,7 +1058,8 @@
           log('strategy no-op:', strat.name);
           continue;
         }
-        const res = await waitForAdvanceOrReplay(origin, settings.confirmWindowMs);
+        const res = await waitForAdvanceOrReplay(origin, settings.confirmWindowMs, valid);
+        if (res === 'cancelled') return;
         if (res === 'advanced') {
           log('advance confirmed via', strat.name);
           lastAdvanceAt = Date.now();
@@ -1148,7 +1078,8 @@
         // tránh việc chờ cứng 2200ms cho mọi chiến lược Facebook gây nghẽn 12-26s.
         if (scrollInFlight(origin)) {
           log('possible in-flight transition — waiting it out instead of next strategy');
-          const late = await waitForAdvanceOrReplay(origin, 1000);
+          const late = await waitForAdvanceOrReplay(origin, 1000, valid);
+          if (late === 'cancelled') return;
           if (late === 'advanced') {
             log('advance landed after extended wait');
             lastAdvanceAt = Date.now();
@@ -1161,11 +1092,14 @@
         log('strategy did not advance:', strat.name);
       }
       // Chờ vớt lần cuối: hiệu ứng của chiến lược cuối cùng có thể tới muộn.
-      if (await waitForAdvance(origin, 700)) {
+      if (!valid()) return;
+      if (await waitForAdvance(origin, 700, valid)) {
         log('advance landed during grace wait');
         lastAdvanceAt = Date.now();
         return;
       }
+      navigationStatus = 'navigation-failed';
+      lastAdvanceAt = Date.now();
       log('advance not confirmed after all strategies');
       const vNow = getActiveVideo();
       const diag = [
@@ -1175,11 +1109,12 @@
       ].join(';');
       log('advance fail diagnostics:', diag);
       try {
-        window.__anLog && window.__anLog('nav', '❌ Đã thử hết các cách nhưng không chuyển được clip (' + diag + ')');
-        window.__anNoteFeature && window.__anNoteFeature('nav', false, 'Tự chuyển clip liên tục thất bại');
+        window.__anLog && window.__anLog('nav', SyrinNext.text(settings, "❌ Đã thử hết các cách nhưng không chuyển được clip (", "Navigation could not be confirmed (") + diag + ')');
+        window.__anNoteFeature && window.__anNoteFeature('nav', false, SyrinNext.text(settings, "Tự chuyển clip liên tục thất bại", "Auto-next has repeatedly failed"));
       } catch {}
     } finally {
       advancing = false;
+      if (navigationStatus === 'advancing') navigationStatus = 'ready';
     }
   }
 
@@ -1188,10 +1123,11 @@
   }
 
   function forceNoLoop(video) {
-    if (!siteEnabled() || !pageIsRelevant()) return;
+    if (!automationEnabled() || !pageIsRelevant()) return;
     if (window.__anLoopHold) return;
     try {
       if (video.loop) {
+        if (!originalLoops.has(video)) originalLoops.set(video, true);
         video.loop = false;
         video.removeAttribute('loop');
         log('forced loop off');
@@ -1273,7 +1209,7 @@
   }
 
   function triggerEnded(video, reason) {
-    // Chỉ clip ĐANG XEM mới được phép kéo cả trang sang clip kh��c — video
+    if (!automationEnabled()) return;
     // preview/chạy nền nhỏ kết thúc không được tính (lỗi "chưa hết đã lướt").
     if (video !== getActiveVideo()) return;
     // Đang xem livestream — không tự chuyển đi đâu cả.
@@ -1297,12 +1233,15 @@
       if (endDelayTimer && endDelayKey === key) return; // đã hẹn giờ cho clip này
       clearTimeout(endDelayTimer);
       endDelayKey = key;
+      const delayedClip = currentClipId();
+      const delayedSrc = video.currentSrc || video.src;
       endDelayTimer = setTimeout(() => {
         endDelayTimer = null;
         endDelayKey = null;
-        if (advancedRecently() || !siteEnabled() || !pageIsRelevant()) return;
+        if (advancedRecently() || !automationEnabled() || !pageIsRelevant()) return;
         const v = getActiveVideo();
-        goNext(v || video, reason);
+        if (!v || currentClipId() !== delayedClip || (v.currentSrc || v.src) !== delayedSrc) return;
+        goNext(v, reason);
       }, Math.min(off, 30) * 1000);
       return;
     }
@@ -1310,7 +1249,9 @@
   }
 
   function watchVideo(video) {
-    if (!video || seenVideos.has(video)) return;
+    if (!video) return;
+    videoRegistry.add(video);
+    if (seenVideos.has(video)) return;
     seenVideos.add(video);
     log('watching video', video);
 
@@ -1318,7 +1259,7 @@
     noLoop();
     video.addEventListener('loadedmetadata', noLoop, { passive: true });
     video.addEventListener('play', noLoop, { passive: true });
-    video.addEventListener('playing', noLoop, { passive: true });
+    video.addEventListener('playing', () => { activeCacheAt = 0; noLoop(); }, { passive: true });
 
     // Primary, precise trigger: the real end of the clip (works once loop is off).
     video.addEventListener('ended', () => triggerEnded(video, 'ended'), { passive: true });
@@ -1326,7 +1267,7 @@
     // Clip lỗi (nguồn hỏng/không tải được) — chờ 2,5s cho trang tự thử lại,
     // vẫn lỗi thì tự lướt qua thay vì đứng im.
     video.addEventListener('error', () => {
-      if (!siteEnabled() || !pageIsRelevant()) return;
+      if (!automationEnabled() || !pageIsRelevant()) return;
       if (window.__anLoopHold || window.__anFavPlayback) return;
       setTimeout(() => {
         if (!video.error || getActiveVideo() !== video) return;
@@ -1344,7 +1285,7 @@
     video.addEventListener(
       'timeupdate',
       () => {
-        if (!siteEnabled() || !pageIsRelevant()) return;
+        if (!automationEnabled() || !pageIsRelevant()) return;
         noLoop();
         loopWrapCheck(video);
         nearEndCheck(video);
@@ -1357,48 +1298,56 @@
     document.querySelectorAll('video').forEach(watchVideo);
   }
 
-  const observer = new MutationObserver((mutations) => {
-    let shouldScan = false;
-    for (const m of mutations) {
-      for (const node of m.addedNodes) {
-        if (node.nodeType !== 1) continue;
-        if (node.tagName === 'VIDEO' || node.querySelector?.('video')) {
-          shouldScan = true;
-          break;
-        }
-      }
-      if (shouldScan) break;
+  const observer = new MutationObserver(mutations => {
+    const visit = (node, action) => {
+      if (node.nodeType !== 1) return;
+      if (node.tagName === 'VIDEO') action(node);
+      else node.querySelectorAll('video').forEach(action);
+    };
+    for (const mutation of mutations) {
+      for (const node of mutation.addedNodes) visit(node, video => { watchVideo(video); activeCacheAt = 0; });
+      for (const node of mutation.removedNodes) visit(node, video => {
+        if (!video.isConnected) { videoRegistry.delete(video); originalLoops.delete(video); if (activeCache === video) activeCache = null; }
+      });
     }
-    if (shouldScan) scanVideos();
   });
-
-  observer.observe(document.documentElement, { childList: true, subtree: true });
+  let observing = false;
+  function updateObservation() {
+    const wanted = settingsLoaded && SyrinNext.enabledOnSite(settings, platform) && pageIsRelevant();
+    if (wanted === observing) return;
+    observing = wanted;
+    if (wanted) { observer.observe(document.documentElement, { childList: true, subtree: true }); scanVideos(); }
+    else { observer.disconnect(); activeCache = null; videoRegistry.clear(); for (const [video, loop] of originalLoops) if (video.isConnected) video.loop = loop; originalLoops.clear(); }
+  }
+  for (const name of ['scroll', 'resize']) window.addEventListener(name, () => { activeCacheAt = 0; }, { passive: true });
 
   function urlTick() {
     if (location.href !== currentUrl) {
+      if (!pageIsRelevant()) navigationGeneration++;
       currentUrl = location.href;
       log('url changed', currentUrl);
-      scanVideos();
+      activeCacheAt = 0;
+      updateObservation();
+      if (observing) scanVideos();
       handleClipEntry();
+      if (!pageIsRelevant()) notifyClipChange();
     }
   }
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
-      scanVideos();
+      if (observing) scanVideos();
       // Quay lại tab → về ngay nhịp nhanh, không đợi hết nhịp tiết kiệm pin.
       clearTimeout(tickTimer);
       scheduleTick();
     }
   });
 
-  window.addEventListener('pageshow', scanVideos);
-  scanVideos();
-  handleClipEntry();
+  window.addEventListener('pageshow', updateObservation);
+  updateObservation();
 
   function rescanTick() {
-    if (!siteEnabled() || !pageIsRelevant()) return;
-    scanVideos();
+    if (!settingsLoaded || !SyrinNext.enabledOnSite(settings, platform) || !pageIsRelevant()) return;
     // TikTok trang For You có lúc KHÔNG đổi URL khi sang clip mới — dò theo
     // ID clip để các bước vào-clip (seen/marathon/chặn/quảng cáo) vẫn chạy
     // đúng từng clip. Đã có chốt chặn lastEntryId nên không xử lý trùng.
@@ -1411,6 +1360,7 @@
     } else {
       pendingEntryId = null;
     }
+    if (!automationEnabled()) return;
     const video = getActiveVideo();
     if (video) {
       forceNoLoop(video);
@@ -1418,7 +1368,7 @@
       durationCheck(video);
       blockCheck();
       nearEndCheck(video);
-      watchdogCheck(video);
+      updatePlaybackStatus(video);
       copyrightSkipCheck(video);
     }
   }
@@ -1468,47 +1418,19 @@
     }
   }
 
-  // Watchdog Timer chống kẹt video (Video Buffering / Stalled / Freeze Rescue)
-  let watchdogLastTime = 0;
-  let watchdogLastSrc = '';
-  let watchdogStuckSince = 0;
-
-  function watchdogCheck(v) {
-    if (!settings.enabled || !siteEnabled() || !pageIsRelevant()) return;
-    if (advancing || window.__anLoopHold || window.__anFavPlayback || isTyping()) {
-      watchdogStuckSince = 0;
+  let playbackSample = null;
+  function updatePlaybackStatus(video) {
+    if (advancing || actionHolds.size || window.__anLoopHold || window.__anFavPlayback || isTyping() || video.paused || video.ended || isLiveVideo(video)) {
+      playbackSample = null;
+      if (navigationStatus === 'buffering') navigationStatus = 'ready';
       return;
     }
-    if (!v || v.paused || v.ended || isLiveVideo(v)) {
-      watchdogStuckSince = 0;
-      return;
-    }
-
-    const src = v.currentSrc || v.src || '';
-    const nowT = v.currentTime;
-    const nowReal = Date.now();
-
-    // Nếu chuyển sang video mới hoặc src đổi, hoặc currentTime có tiến triển thì reset mốc
-    if (src !== watchdogLastSrc || Math.abs(nowT - watchdogLastTime) > 0.4) {
-      watchdogLastSrc = src;
-      watchdogLastTime = nowT;
-      watchdogStuckSince = 0;
-      return;
-    }
-
-    // Video đang unpaused nhưng currentTime không nhích trong hơn 10 giây
-    if (!watchdogStuckSince) {
-      watchdogStuckSince = nowReal;
-      return;
-    }
-
-    if (nowReal - watchdogStuckSince >= 10000) {
-      log('watchdog: video stuck for 10s — rescuing');
-      watchdogStuckSince = 0;
-      try {
-        window.__anLog && window.__anLog('warn', '⚠️ Video bị đứng/quay vòng quá 10s — tự động chuyển tiếp cứu hộ');
-      } catch {}
-      goNext(v, 'watchdog-rescue');
+    const now = Date.now(), source = video.currentSrc || video.src || '';
+    if (!playbackSample || playbackSample.video !== video || playbackSample.source !== source || Math.abs(video.currentTime - playbackSample.time) > 0.05) {
+      playbackSample = { video, source, time: video.currentTime, at: now };
+      if (navigationStatus === 'buffering') navigationStatus = 'ready';
+    } else if (now - playbackSample.at >= 10000) {
+      navigationStatus = 'buffering';
     }
   }
   // Bộ lập lịch hợp nhất (tiết kiệm CPU/pin): gộp dò URL (trước: 500ms) và
@@ -1517,8 +1439,10 @@
   // ảnh hưởng tính năng, vì mọi kiểm tra đều gắn với video đang phát.
   let tickTimer = 0;
   function scheduleTick() {
+    if (snoozeUntil && Date.now() >= snoozeUntil) { snoozeUntil = 0; safePing(); scheduleAdChecks(); }
     let idle = false;
-    if (document.hidden) {
+    if (!settingsLoaded || !SyrinNext.enabledOnSite(settings, platform) || !pageIsRelevant()) idle = true;
+    else if (document.hidden) {
       const v = getActiveVideo();
       idle = !v || v.paused;
     }
@@ -1540,7 +1464,13 @@
   window.__autoNextApi = {
     getActiveVideo,
     next: () => goNext(getActiveVideo(), 'manual'),
-    setLoopHold: (on) => { window.__anLoopHold = !!on; },
+    cancel: () => { navigationGeneration++; clearTimeout(endDelayTimer); endDelayTimer = null; },
+    previous: () => { navigationGeneration++; if (previousClip && previousClip !== currentClipUrl()) location.assign(previousClip); else pressPrevKey(); },
+    status: () => !automationEnabled() && !automationEnabled('ad-skip') ? (Date.now() < snoozeUntil ? 'snoozed' : 'off') : isTyping() ? 'typing' : actionHolds.has('facebook-block') ? 'blocking' : actionHolds.size ? 'held' : window.__anLoopHold ? 'held' : !getActiveVideo() ? 'waiting' : navigationStatus === 'ready' && settings.autoNext === false ? 'ads-only' : navigationStatus,
+    context: currentContext,
+    onClipChange: listener => { clipSubscribers.add(listener); return () => clipSubscribers.delete(listener); },
+    hold: reason => { navigationGeneration++; actionHolds.add(reason); return () => actionHolds.delete(reason); },
+    setLoopHold: (on) => { window.__anLoopHold = !!on; if (on) navigationGeneration++; },
     isTyping,
     visibleArea,
     realClick,

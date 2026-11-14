@@ -1,0 +1,20 @@
+body { width: 380px; padding: 16px; font-size: 13px; }
+header { margin-bottom: 14px; }
+.brand .eyebrow { display: none; }
+.brand h1 { font-size: 22px; }
+.brand p { font-size: 11px; }
+.brand img { width: 36px; height: 36px; }
+.toggle { padding: 9px 0; }
+.master { padding-top: 0; margin-bottom: 9px; }
+.status-card { display: flex; flex-direction: column; gap: 4px; border-color: var(--sn-accent-soft); padding: 10px; }
+.status-card strong { font-size: 13px; }
+.preferences { margin: 6px 0 10px; }
+.quick-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.quick-actions button, .wide, #options { padding: 8px 10px; font-size: 12px; }
+.wide { width: 100%; margin-top: 10px; }
+.notice:empty { display: none; }
+footer { border-top: 1px solid var(--sn-border); padding-top: 10px; margin-top: 14px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; }
+#options { grid-column: 1 / -1; }
+#diagnostics { text-align: left; }
+.text-button { border: 0; background: transparent; color: var(--sn-muted); padding: 3px; font-size: 12px; }
+#version { font-size: 10px; }

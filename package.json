@@ -1,0 +1,21 @@
+{
+  "name": "syrin-next",
+  "private": true,
+  "license": "MIT",
+  "description": "Facebook-first video controls for Chrome",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "test:browser": "playwright test",
+    "package": "python scripts/package.py",
+    "test:package": "python scripts/verify-package.py"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "acorn": "^8.19.0",
+    "jsdom": "^29.1.1"
+  }
+}
