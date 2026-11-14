@@ -45,9 +45,9 @@ test('progressive delivery selects HD only inside the requested video record', a
 });
 
 test('diagnostic exports omit viewing URLs, author names and message text', async t => {
-  const f = await fixture({ files: [], local: { actLog: [{ t: 1000, k: 'warn', site: 'facebook', m: 'Private Author https://www.facebook.com/reel/secret' }] } }); t.after(f.close);
+  const f = await fixture({ files: [], local: { actLog: [{ t: 1000, k: 'warn', site: 'facebook', m: 'Private Author https://www.facebook.com/reel/secret' }, { t: 2000, code: 'DOWNLOAD_SOURCE_UNVERIFIED', platform: 'facebook', state: { readyState: 4, paused: false, account: 'secret' } }, { t: 3000, k: 'Private Author', site: 'https://www.facebook.com/reel/secret' }, { t: 'invalid', code: 'NAVIGATION_FAILED' }] } }); t.after(f.close);
   const report = JSON.parse(await f.window.SyrinUI.diagnostics());
-  assert.deepEqual(report.events, [{ at: '1970-01-01T00:00:01.000Z', kind: 'warn', platform: 'facebook' }]);
+  assert.deepEqual(report.events, [{ at: '1970-01-01T00:00:01.000Z', kind: 'warn', platform: 'facebook' }, { at: '1970-01-01T00:00:02.000Z', code: 'DOWNLOAD_SOURCE_UNVERIFIED', platform: 'facebook', state: { readyState: 4, paused: false } }]);
   assert.equal(JSON.stringify(report).includes('Private Author'), false);
   assert.equal(JSON.stringify(report).includes('/reel/secret'), false);
 });

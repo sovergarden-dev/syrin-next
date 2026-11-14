@@ -9,6 +9,67 @@ const deliver = async (target, snapshot) => {
   await target.window.SyrinStore.execute({ type: 'SN_SYNC_PULL' });
 };
 
+test('retained-data cleanup previews without writes and deletes only the selected local group', async t => {
+  const local = { syrinDataVersion: 1, favorites: [{ id: 'fb:123', note: 'Keep' }], fbBlockHistory: [{ operationId: 'confirmed' }], fbImportedBlockHistory: [{ operationId: 'imported' }], syrinRestoreRecovery: { settings: { autoNext: false } }, syrinLegacyBackup: { favorites: ['legacy'] } };
+  const f = await fixture({ files: [], local }); t.after(f.close);
+  const before = structuredClone(f.local), sync = structuredClone(f.sync), writes = f.writes.length;
+  const preview = await f.window.SyrinStore.execute({ type: 'SN_DATA_PREVIEW', group: 'importedHistory' });
+  const { version, ...summary } = JSON.parse(JSON.stringify(preview));
+  assert.match(version, /^[a-f0-9]{64}$/);
+  assert.deepEqual(summary, { ok: true, group: 'importedHistory', count: 1, present: true, restorePending: false });
+  assert.deepEqual(f.local, before);
+  assert.equal(f.writes.length, writes);
+  assert.equal((await f.window.SyrinStore.execute({ type: 'SN_DATA_DELETE', group: 'favorites' })).ok, false);
+  await f.window.chrome.storage.local.set({ fbImportedBlockHistory: [{ operationId: 'newer-import' }] });
+  assert.equal((await f.window.SyrinStore.execute({ type: 'SN_DATA_DELETE', group: 'importedHistory', version })).error, 'data-changed');
+  assert.deepEqual(f.local.fbImportedBlockHistory, [{ operationId: 'newer-import' }]);
+  for (const [group, key] of [['importedHistory', 'fbImportedBlockHistory'], ['restoreBackup', 'syrinRestoreRecovery'], ['legacyBackup', 'syrinLegacyBackup']]) {
+    const current = await f.window.SyrinStore.execute({ type: 'SN_DATA_PREVIEW', group });
+    assert.equal((await f.window.SyrinStore.execute({ type: 'SN_DATA_DELETE', group, version: current.version })).ok, true);
+    assert.equal(f.local[key], undefined);
+    assert.deepEqual(f.local.favorites, local.favorites);
+    assert.deepEqual(f.local.fbBlockHistory, local.fbBlockHistory);
+  }
+  assert.deepEqual(f.sync, sync);
+  assert.deepEqual(f.fetches, []);
+  assert.equal(f.messages.some(message => message.type.startsWith('SN_FB_')), false);
+});
+
+test('an incomplete restore protects every retained-data group from cleanup', async t => {
+  const f = await fixture({ files: [], local: { syrinDataVersion: 1, syrinRestorePending: { kind: 'full-backup' }, syrinRestoreRecovery: { settings: {} }, syrinLegacyBackup: {}, fbImportedBlockHistory: [{ operationId: 'keep' }] } }); t.after(f.close);
+  const before = structuredClone(f.local);
+  for (const group of ['importedHistory', 'restoreBackup', 'legacyBackup']) {
+    assert.equal((await f.window.SyrinStore.execute({ type: 'SN_DATA_PREVIEW', group })).restorePending, true);
+    assert.equal((await f.window.SyrinStore.execute({ type: 'SN_DATA_DELETE', group })).error, 'cleanup-restore-pending');
+  }
+  assert.deepEqual(f.local, before);
+});
+
+test('concurrent diagnostic records retain bounded structured reasons without private fields', async t => {
+  const f = await fixture({ files: [], local: { syrinRestorePending: { kind: 'full-backup' } } }); t.after(f.close);
+  const results = await Promise.all(Array.from({ length: 55 }, (_, i) => f.window.SyrinStore.execute({ type: 'SN_DIAGNOSTIC_RECORD', event: { code: i % 2 ? 'PIP_CAPTURE_PENDING' : 'NAVIGATION_FAILED', platform: 'facebook', state: { readyState: 2, paused: false, url: 'https://www.facebook.com/private' }, account: 'secret', message: 'Private Author' } })));
+  assert.equal(results.every(result => result.ok), true);
+  assert.equal(f.local.actLog.length, 50);
+  assert.equal(f.local.actLog[0].code, 'PIP_CAPTURE_PENDING');
+  assert.deepEqual(f.local.actLog.at(-1).state, { readyState: 2, paused: false });
+  assert.equal(JSON.stringify(f.local.actLog).includes('private'), false);
+  assert.equal(JSON.stringify(f.local.actLog).includes('secret'), false);
+  assert.equal((await f.window.SyrinStore.execute({ type: 'SN_DIAGNOSTIC_RECORD', event: { code: 'PRIVATE_AUTHOR', platform: 'facebook' } })).error, 'invalid-diagnostic');
+  assert.equal(f.local.actLog.length, 50);
+});
+
+test('clearing diagnostics is ordered between concurrent record writes', async t => {
+  const f = await fixture({ files: [] }); t.after(f.close);
+  const event = code => ({ type: 'SN_DIAGNOSTIC_RECORD', event: { code, platform: 'facebook' } });
+  const results = await Promise.all([
+    f.window.SyrinStore.execute(event('NAVIGATION_FAILED')),
+    f.window.SyrinStore.execute({ type: 'SN_DATA_CLEAR_LOG' }),
+    f.window.SyrinStore.execute(event('DOWNLOAD_COMPLETE'))
+  ]);
+  assert.equal(results.every(result => result.ok), true);
+  assert.deepEqual(f.local.actLog.map(entry => entry.code), ['DOWNLOAD_COMPLETE']);
+});
+
 test('portable restore previews without writing, merges data and retains a recovery snapshot', async t => {
   const source = await fixture({ files: [], settings: { autoNext: false, adSkip: true, language: 'vi', endOffset: 1.5 }, local: {
     favorites: [{ id: 'fb:123', page: 'https://www.facebook.com/reel/123', title: 'Tiếng Việt', note: 'Giữ ghi chú 🎬', folder: 'Học', ts: 10 }],

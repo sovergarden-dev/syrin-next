@@ -278,6 +278,53 @@ test('a full backup moves to a fresh profile only after preview confirmation and
   expect(recovery.collections.favorites.map(item => item.id)).toEqual(['fb:456']);
 });
 
+test('local cleanup exports before deletion, preserves confirmed blocks and protects incomplete restores', async () => {
+  await extension.evaluate(() => chrome.storage.local.set({
+    fbImportedBlockHistory: [{ operationId: 'imported', key: 'alice', profile: 'https://www.facebook.com/alice', name: 'Alice', at: 20, account: '1000', imported: true, verified: false }],
+    fbBlockHistory: [{ operationId: 'confirmed', key: 'bob', profile: 'https://www.facebook.com/bob', name: 'Bob', at: 10, account: '1000', verified: true }],
+    favorites: [{ id: 'fb:123', page: 'https://www.facebook.com/reel/123', title: 'Keep', ts: 1 }],
+    syrinRestoreRecovery: { kind: 'full-backup', settings: { enabled: true } }
+  }));
+  const page = context.pages()[0];
+  await page.goto(`chrome-extension://${extensionId}/options.html#data`);
+  await page.locator('#retained-data > summary').click();
+  await expect(page.locator('#cleanup-summary')).toHaveText('1 mục trong nhóm đã chọn.');
+  const exported = page.waitForEvent('download');
+  await page.locator('#export-retained').click();
+  const file = path.join(scratch, 'before-cleanup.json');
+  await (await exported).saveAs(file);
+  expect(JSON.parse(await readFile(file, 'utf8')).blockHistory).toHaveLength(2);
+  await page.locator('#delete-retained').click();
+  await expect(page.getByRole('dialog')).toContainText('Không thể hoàn tác');
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Hủy', exact: true })).toBeFocused();
+  await page.getByRole('dialog').getByRole('button', { name: 'Hủy', exact: true }).click();
+  expect(await extension.evaluate(async () => (await chrome.storage.local.get('fbImportedBlockHistory')).fbImportedBlockHistory)).toHaveLength(1);
+  await page.locator('#delete-retained').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await extension.evaluate(async () => {
+    const { fbImportedBlockHistory } = await chrome.storage.local.get('fbImportedBlockHistory');
+    await chrome.storage.local.set({ fbImportedBlockHistory: [...fbImportedBlockHistory, { ...fbImportedBlockHistory[0], operationId: 'newer-import' }] });
+  });
+  await page.getByRole('dialog').getByRole('button', { name: 'Xóa nhóm đã chọn', exact: true }).click();
+  await expect(page.locator('#notice')).toContainText('Dữ liệu đã thay đổi');
+  expect(await extension.evaluate(async () => (await chrome.storage.local.get('fbImportedBlockHistory')).fbImportedBlockHistory)).toHaveLength(2);
+  await page.locator('#delete-retained').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Xóa nhóm đã chọn', exact: true }).click();
+  await expect(page.locator('#notice')).toHaveText('Đã xóa nhóm dữ liệu đã chọn trên máy.');
+  const data = await extension.evaluate(() => chrome.storage.local.get(['fbImportedBlockHistory', 'fbBlockHistory', 'favorites', 'syrinRestoreRecovery']));
+  expect(data.fbImportedBlockHistory).toBeUndefined();
+  expect(data.fbBlockHistory[0].operationId).toBe('confirmed');
+  expect(data.favorites[0].title).toBe('Keep');
+  expect(data.syrinRestoreRecovery.kind).toBe('full-backup');
+  await page.locator('#cleanup-group').selectOption('restoreBackup');
+  await extension.evaluate(() => chrome.storage.local.set({ syrinRestorePending: { kind: 'full-backup' } }));
+  await expect(page.locator('#delete-retained')).toBeDisabled();
+  await expect(page.locator('#cleanup-summary')).toContainText('Hoàn tất hoặc dừng');
+  await page.locator('#language').selectOption('en');
+  await expect(page.locator('#cleanup-summary')).toContainText('Complete or cancel');
+  await page.screenshot({ path: 'test-results/local-cleanup-en.png', fullPage: true });
+});
+
 test('private library editing, reordering and playback stay in the extension page', async () => {
   await extension.evaluate(async () => {
     await chrome.storage.sync.set({ advancedLibrary: true, autoNext: false, adSkip: false });

@@ -118,17 +118,10 @@
     toastTimer = setTimeout(() => { if (toastEl) toastEl.style.opacity = '0'; }, ms || 2200);
   }
 
-  // ---------- nhật ký hoạt động (đọc trong popup, 50 sự kiện gần nhất) ----------
-  function alog(kind, msg) {
-    try {
-      chrome.storage?.local?.get({ actLog: [] }, (st) => {
-        const arr = Array.isArray(st && st.actLog) ? st.actLog : [];
-        arr.push({ t: Date.now(), k: kind, m: String(msg).slice(0, 180), site: platform });
-        try { chrome.storage?.local?.set({ actLog: arr.slice(-50) }); } catch {}
-      });
-    } catch {}
+  function diagnostic(code) {
+    const video = getActiveVideo();
+    return SyrinNext.report(code, { readyState: video?.readyState, paused: video?.paused, status: window.__autoNextApi.status(), enabled: settings.enabled, backgroundPlay: settings.backgroundPlay, liteMode: settings.liteMode, online: navigator.onLine });
   }
-  window.__anLog = alog;
 
   // ---------- tự chẩn đoán: đếm thất bại liên tiếp của từng tính năng ----------
   // Trang đổi giao diện âm thầm → tính năng hỏng lặp lại. Vượt ngưỡng 3 lần
@@ -141,7 +134,6 @@
     if (featFails[name] >= 3 && !featWarned[name]) {
       featWarned[name] = true;
       toast('⚠️ ' + hint + ' (' + featFails[name] + SyrinNext.text(settings, " lần liên tiếp) — trang có thể vừa đổi giao diện", " consecutive failures). The website may have changed."), 4600);
-      alog('warn', '⚠️ ' + hint + SyrinNext.text(settings, " — nghi trang đổi giao diện", " — the website may have changed"));
     }
   }
   window.__anNoteFeature = noteFeature;
@@ -240,7 +232,8 @@
       const pair = labels[state] || labels.failed;
       toast(SyrinNext.text(settings, ...pair), 3400);
       if (state === 'permission-required') chrome.runtime.sendMessage({ type: 'SN_OPEN_OPTIONS', section: 'downloads' }).catch(() => {});
-      if (['complete', 'failed', 'cancelled'].includes(state)) alog('dl', 'Download ' + state + ' #' + job.id);
+      const code = { 'no-video': 'DOWNLOAD_NO_VIDEO', 'source-unverified': 'DOWNLOAD_SOURCE_UNVERIFIED', 'permission-required': 'DOWNLOAD_PERMISSION_REQUIRED', complete: 'DOWNLOAD_COMPLETE', failed: 'DOWNLOAD_FAILED', cancelled: 'DOWNLOAD_CANCELLED' }[state];
+      if (code) diagnostic(code);
     }
   });
   function resolveDownloadSource(video) {
@@ -277,18 +270,21 @@
       if (!pipPending) {
         // Recapturing a MediaStream element can couple stop() to its source tracks.
         const stream = typeof v.srcObject?.clone === 'function' ? v.srcObject.clone() : v.captureStream ? v.captureStream() : (v.mozCaptureStream ? v.mozCaptureStream() : null);
-        if (!stream) return 'unsupported';
+        if (!stream) { diagnostic('PIP_CAPTURE_UNSUPPORTED'); return 'unsupported'; }
         pipPending = { video: v, key, stream };
       }
       const stream = pipPending.stream;
-      if (!stream.getVideoTracks().some(track => track.readyState === 'live')) return 'waiting';
+      if (!stream.getVideoTracks().some(track => track.readyState === 'live')) {
+        if (!pipPending.reported) { pipPending.reported = true; diagnostic('PIP_CAPTURE_PENDING'); }
+        return 'waiting';
+      }
       stopPipStream(pipProxy.srcObject);
       pipProxy.srcObject = stream;
       pipProxy.muted = true;
-      pipProxy.play().catch(() => {});
+      pipProxy.play().catch(() => diagnostic('PIP_PLAY_FAILED'));
       pipSrcVideo = v; pipSrcKey = key; pipPending = null;
       return 'attached';
-    } catch { return 'unsupported'; }
+    } catch { diagnostic('PIP_CAPTURE_UNSUPPORTED'); return 'unsupported'; }
   }
   function pipTick() {
     if (!pipWin || !pipProxy) return;
@@ -350,7 +346,7 @@
       await v.requestPictureInPicture();
       nativePipWanted = true;
       toast(SyrinNext.text(settings, "Đang phát nổi (PiP thường)", "Picture-in-Picture is open"));
-    } catch { toast(SyrinNext.text(settings, "Không mở được PiP ở trang này", "Picture-in-Picture could not be opened on this page")); }
+    } catch { diagnostic('PIP_OPEN_FAILED'); toast(SyrinNext.text(settings, "Không mở được PiP ở trang này", "Picture-in-Picture could not be opened on this page")); }
   }
 
   // ---------- favorites (clip yêu thích) ----------
@@ -571,7 +567,7 @@
         };
         const pair = messages[state] || ['Chưa xác minh được kết quả. Hãy kiểm tra trên Facebook.', 'The result could not be verified. Check on Facebook.'];
         toast(SyrinNext.text(settings, ...pair), 4200);
-        if (state === 'blocked') alog('block', 'Facebook block confirmed');
+        if (state === 'blocked') diagnostic('FACEBOOK_BLOCK_CONFIRMED');
       }
     });
     const before = window.__autoNextApi.context();

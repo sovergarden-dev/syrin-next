@@ -35,7 +35,7 @@ function worker({ permission = true, initialState = 'in_progress', origins = [] 
 
 const request = { type: 'AUTONEXT_DOWNLOAD', url: 'https://video.fbcdn.net/clip.mp4', clipId: 'fb:123', title: 'The requested clip', filename: 'SyrinNext/clip.mp4', page: 'https://www.facebook.com/reel/123' };
 
-test('full backup commands are restricted to the private extension page', async () => {
+test('backup and retained-data commands are restricted to the private extension page', async () => {
   const f = worker();
   assert.equal((await f.send({ type: 'SN_BACKUP_EXPORT' })).error, 'extension-page-required');
   const sender = { id: 'fixture-extension', url: 'chrome-extension://fixture-extension/options.html', frameId: 0 };
@@ -44,6 +44,20 @@ test('full backup commands are restricted to the private extension page', async 
   assert.equal(exported.backup.kind, 'full-backup');
   assert.equal((await f.send({ type: 'SN_BACKUP_RESTORE', backup: exported.backup })).error, 'extension-page-required');
   assert.equal(f.local.syrinRestoreRecovery, undefined);
+  assert.equal((await f.send({ type: 'SN_DATA_DELETE', group: 'importedHistory' })).error, 'extension-page-required');
+  assert.equal((await f.send({ type: 'SN_DATA_PREVIEW', group: 'importedHistory' }, sender)).ok, true);
+});
+
+test('diagnostic sender scope determines the platform and private fields are discarded', async () => {
+  const f = worker();
+  const message = { type: 'SN_DIAGNOSTIC_RECORD', event: { code: 'DOWNLOAD_SOURCE_UNVERIFIED', platform: 'youtube', message: 'Private author', state: { readyState: 4, title: 'Private title' } } };
+  assert.equal((await f.send(message)).ok, true);
+  assert.deepEqual(f.local.actLog[0].state, { readyState: 4 });
+  assert.equal(f.local.actLog[0].platform, 'facebook');
+  assert.equal(JSON.stringify(f.local.actLog).includes('Private'), false);
+  assert.equal((await f.send(message, { id: 'fixture-extension', url: 'https://unrelated.test/' })).error, 'supported-page-required');
+  assert.equal((await f.send(message, { id: 'fixture-extension', url: 'https://www.facebook.com/reel/123', frameId: 1 })).error, 'supported-page-required');
+  assert.equal(f.local.actLog.length, 1);
 });
 
 test('browser startup completes an interrupted settings restore', async () => {

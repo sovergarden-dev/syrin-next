@@ -6,6 +6,10 @@
   const fields = { favorites: ['id', 1000], blockedAuthors: ['key', 500], blockedKeywords: [null, 100] };
   const collections = { blocked: 'blockedAuthors', keywords: 'blockedKeywords', favorites: 'favorites' };
   const utf8 = value => new TextEncoder().encode(value).length;
+  async function retainedVersion(value) {
+    const bytes = new TextEncoder().encode(JSON.stringify(value ?? null));
+    return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  }
 
   async function migrate() {
     const local = await chrome.storage.local.get(null);
@@ -354,6 +358,24 @@
 
   function execute(message) {
     return enqueue(async () => {
+      if (message.type === 'SN_DATA_CLEAR_LOG') { await chrome.storage.local.remove('actLog'); return { ok: true }; }
+      if (message.type === 'SN_DIAGNOSTIC_RECORD') {
+        const event = SyrinNext.diagnosticEvent({ ...message.event, t: Date.now() });
+        if (!event?.code) return { ok: false, error: 'invalid-diagnostic' };
+        const { actLog = [] } = await chrome.storage.local.get({ actLog: [] });
+        await chrome.storage.local.set({ actLog: [...actLog.map(SyrinNext.diagnosticEvent).filter(Boolean), event].slice(-50) });
+        return { ok: true };
+      }
+      if (['SN_DATA_PREVIEW', 'SN_DATA_DELETE'].includes(message.type)) {
+        if (!Object.hasOwn(SyrinNext.retainedData, message.group)) return { ok: false, error: 'invalid-data-group' };
+        const key = SyrinNext.retainedData[message.group];
+        const data = await chrome.storage.local.get([key, 'syrinRestorePending']);
+        if (message.type === 'SN_DATA_PREVIEW') return { ok: true, group: message.group, count: Array.isArray(data[key]) ? data[key].length : data[key] ? 1 : 0, present: data[key] != null, restorePending: !!data.syrinRestorePending, version: await retainedVersion(data[key]) };
+        if (data.syrinRestorePending) return { ok: false, error: 'cleanup-restore-pending' };
+        if (message.version !== await retainedVersion(data[key])) return { ok: false, error: 'data-changed' };
+        await chrome.storage.local.remove(key);
+        return { ok: true };
+      }
       if (message.type?.startsWith('SN_BACKUP_')) return backupCommand(message);
       await migrate();
       if (message.type === 'SN_BLOCK_RECORD') {

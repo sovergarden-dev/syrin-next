@@ -2,6 +2,7 @@ let config = { ...SyrinNext.defaults };
 let libraryView;
 let dataGeneration = 0;
 let restoreDraft = null, restorePreview = null, restoreGeneration = 0, restoreBusy = false;
+let cleanupGeneration = 0, cleanupBusy = false;
 const t = key => SyrinUI.text(config, key);
 const groups = {
   viewing: ['enabled', 'autoNext', 'adSkip', 'backgroundPlay'],
@@ -22,6 +23,7 @@ function renderPreferences() {
   document.getElementById('help').href = `help.html#${SyrinNext.language(config)}`;
   renderSettings(); renderPlatforms();
   renderRestorePreview();
+  renderCleanup().catch(() => notice('error', true));
 }
 
 function renderSettings() {
@@ -101,6 +103,43 @@ async function renderData() {
   document.getElementById('retry-restore').hidden = !data.syrinRestorePending;
   document.getElementById('cancel-pending-restore').hidden = !data.syrinRestorePending;
   document.getElementById('restore-status').textContent = data.syrinRestorePending ? t('restorePending') : '';
+  await renderCleanup();
+}
+
+async function renderCleanup() {
+  const generation = ++cleanupGeneration, group = document.getElementById('cleanup-group').value;
+  const result = await chrome.runtime.sendMessage({ type: 'SN_DATA_PREVIEW', group });
+  if (generation !== cleanupGeneration) return;
+  document.getElementById('cleanup-summary').textContent = !result?.ok ? t('error') : result.restorePending ? t('cleanupProtected') : result.present && result.count ? SyrinUI.text(config, 'cleanupSummary', result) : t('cleanupEmpty');
+  const empty = !result?.ok || !result.present || result.count === 0;
+  const exportButton = document.getElementById('export-retained');
+  exportButton.textContent = t(({ importedHistory: 'exportFullBackup', restoreBackup: 'exportRecovery', legacyBackup: 'exportBackup' })[group]);
+  exportButton.disabled = cleanupBusy || empty;
+  document.getElementById('delete-retained').disabled = cleanupBusy || empty || !!result?.restorePending;
+  document.getElementById('cleanup-group').disabled = cleanupBusy;
+}
+async function exportRetained() {
+  const group = document.getElementById('cleanup-group').value;
+  if (group === 'legacyBackup') {
+    const { syrinLegacyBackup } = await chrome.storage.local.get('syrinLegacyBackup');
+    if (syrinLegacyBackup) downloadJson(syrinLegacyBackup, 'SyrinNext-upgrade-backup.json');
+  } else await exportPortable(group === 'restoreBackup' ? 'SN_BACKUP_RECOVERY' : 'SN_BACKUP_EXPORT', group === 'restoreBackup' ? 'SyrinNext-before-restore.json' : 'SyrinNext-backup.json');
+}
+async function deleteRetained() {
+  if (cleanupBusy) return;
+  cleanupBusy = true;
+  try {
+    await renderCleanup();
+    const group = document.getElementById('cleanup-group').value;
+    const preview = await chrome.runtime.sendMessage({ type: 'SN_DATA_PREVIEW', group });
+    if (!preview?.ok) { notice('error', true); return; }
+    if (preview.restorePending) { notice('cleanupProtected', true); return; }
+    if (!preview.present || !preview.count) return;
+    if (!await SyrinUI.confirm({ title: t('deleteRetained'), detail: SyrinUI.text(config, 'cleanupConfirm', { count: preview.count, group: t(group === 'importedHistory' ? 'importedHistory' : group) }), accept: t('deleteRetained'), settings: config })) return;
+    const result = await chrome.runtime.sendMessage({ type: 'SN_DATA_DELETE', group, version: preview.version });
+    notice(result?.ok ? 'cleanupDone' : result?.error === 'cleanup-restore-pending' ? 'cleanupProtected' : result?.error === 'data-changed' ? 'cleanupChanged' : 'error', !result?.ok);
+  } catch { notice('error', true); }
+  finally { cleanupBusy = false; await renderCleanup(); }
 }
 
 function downloadJson(data, filename) {
@@ -198,17 +237,19 @@ async function init() {
   document.getElementById('apply-restore').addEventListener('click', () => restorePortable());
   document.getElementById('retry-restore').addEventListener('click', () => restorePortable('SN_BACKUP_RETRY'));
   document.getElementById('cancel-pending-restore').addEventListener('click', () => restorePortable('SN_BACKUP_CANCEL'));
-  document.getElementById('export-backup').addEventListener('click', async () => {
-    const { syrinLegacyBackup = {} } = await chrome.storage.local.get('syrinLegacyBackup');
-    downloadJson(syrinLegacyBackup, 'SyrinNext-upgrade-backup.json');
-  });
+  document.getElementById('cleanup-group').addEventListener('change', () => renderCleanup().catch(() => notice('error', true)));
+  document.getElementById('export-retained').addEventListener('click', () => exportRetained().catch(() => notice('error', true)));
+  document.getElementById('delete-retained').addEventListener('click', deleteRetained);
   document.getElementById('diagnostics').addEventListener('click', async () => { try { await navigator.clipboard.writeText(await SyrinUI.diagnostics()); notice('copied'); } catch { notice('error', true); } });
   document.getElementById('clear-seen').addEventListener('click', async () => { await chrome.storage.local.set({ seenIds: [] }); notice('saved'); });
-  document.getElementById('clear-log').addEventListener('click', async () => { await chrome.storage.local.set({ actLog: [] }); notice('saved'); });
+  document.getElementById('clear-log').addEventListener('click', async () => {
+    try { const result = await chrome.runtime.sendMessage({ type: 'SN_DATA_CLEAR_LOG' }); notice(result?.ok ? 'saved' : 'error', !result?.ok); }
+    catch { notice('error', true); }
+  });
   document.getElementById('reset').addEventListener('click', async () => {
     if (!await SyrinUI.confirm({ title: t('reset'), detail: t('resetHint'), accept: t('reset'), settings: config })) return;
     await chrome.storage.sync.set(SyrinNext.defaults); location.reload();
   });
-  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && ['favorites', 'blockedAuthors', 'blockedKeywords', 'fbBlockHistory', 'fbImportedBlockHistory', 'downloadJobs', 'syrinSyncStatus', 'favQueue', 'favLoop', 'syrinRestoreRecovery', 'syrinRestorePending'].some(key => key in changes)) renderData().catch(() => notice('error', true)); });
+  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && ['favorites', 'blockedAuthors', 'blockedKeywords', 'fbBlockHistory', 'fbImportedBlockHistory', 'downloadJobs', 'syrinSyncStatus', 'favQueue', 'favLoop', 'syrinRestoreRecovery', 'syrinRestorePending', 'syrinLegacyBackup'].some(key => key in changes)) renderData().catch(() => notice('error', true)); });
 }
 init().catch(() => notice('error', true));

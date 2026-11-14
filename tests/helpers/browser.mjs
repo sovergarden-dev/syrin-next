@@ -42,7 +42,7 @@ export async function fixture({ url = 'https://www.facebook.com/reel/123', html 
       onMessage: { addListener: fn => runtime.push(fn), removeListener: fn => runtime.splice(runtime.indexOf(fn), 1) },
       sendMessage(message, callback) {
         messages.push(copy(message));
-        const promise = ['SN_COLLECTION_EDIT', 'SN_SYNC_PULL', 'SN_SYNC_RETRY', 'SN_BLOCK_RECORD', 'SN_LIBRARY_IMPORT'].includes(message.type) ? w.SyrinStore.execute(message) : Promise.resolve(message.type === 'SN_TAB_ID' ? { ok: true, tabId: 1 } : { ok: true });
+        const promise = ['SN_COLLECTION_EDIT', 'SN_SYNC_PULL', 'SN_SYNC_RETRY', 'SN_BLOCK_RECORD', 'SN_LIBRARY_IMPORT', 'SN_DIAGNOSTIC_RECORD'].includes(message.type) ? w.SyrinStore.execute(message) : Promise.resolve(message.type === 'SN_TAB_ID' ? { ok: true, tabId: 1 } : { ok: true });
         if (callback) promise.then(callback);
         return promise;
       }

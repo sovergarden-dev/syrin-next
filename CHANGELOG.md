@@ -4,6 +4,9 @@
 
 ### Added
 
+- Add structured diagnostic reason codes and serialized, bounded recording without free-form private details.
+- Add group-specific export and confirmed deletion of retained local history/backups, protecting pending restores and stale previews.
+
 - Add Facebook blocking through an owned author-profile tab and Facebook's native confirmation, verified local block history and serialized collection updates.
 - Add a dedicated bilingual settings/library page, timed auto-next suspension, previous-clip control and redacted diagnostic exports.
 - Add regression tests, isolated Chromium extension tests with failure traces, explicit runtime packaging and release guards.
@@ -12,6 +15,8 @@
 - Add bilingual quick-start help, a guided bug-report template and reviewable Chrome Web Store listing materials.
 
 ### Changed
+
+- Consolidate the legacy backup export into retained-data management.
 
 - Rename the project and repository to Syrin Next, retaining internal compatibility identifiers and existing stored collections.
 - Prioritize Facebook, request other-platform/download permissions on demand and keep advanced library tools optional.
@@ -40,6 +45,7 @@
 ### Fixed
 
 - Clone an existing MediaStream for PiP so closing or replacing its capture cannot stop the source video.
+- Serialize activity-log clearing with diagnostic writes so old events cannot reappear after clearing.
 
 - Cancel pending navigation strategies when automation is disabled and keep one transition per navigation operation.
 - Scope sponsored-content detection to the current Reel.

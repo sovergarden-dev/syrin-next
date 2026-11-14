@@ -129,7 +129,13 @@
 <button id="clear-seen" data-i18n="clearSeen"></button>
 <button id="clear-log" data-i18n="clearLog"></button>
 </div>
-<details><summary data-i18n="legacyBackup"></summary><p class="hint" data-i18n="legacyBackupHint"></p><button id="export-backup" data-i18n="exportBackup"></button></details>
+<details id="retained-data">
+<summary data-i18n="retainedData"></summary>
+<p class="hint" data-i18n="retainedHint"></p>
+<label class="field"><span data-i18n="dataGroup"></span><select id="cleanup-group"><option value="importedHistory" data-i18n="importedHistory"></option><option value="restoreBackup" data-i18n="restoreBackup"></option><option value="legacyBackup" data-i18n="legacyBackup"></option></select></label>
+<p id="cleanup-summary" class="hint" role="status"></p>
+<div class="actions"><button id="export-retained" data-i18n="exportFullBackup"></button><button id="delete-retained" class="danger" data-i18n="deleteRetained"></button></div>
+</details>
 <p class="hint" data-i18n="resetHint"></p><button id="reset" data-i18n="reset"></button>
 </details>
 </main>

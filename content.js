@@ -1124,7 +1124,7 @@
       ].join(';');
       log('advance fail diagnostics:', diag);
       try {
-        window.__anLog && window.__anLog('nav', SyrinNext.text(settings, "❌ Đã thử hết các cách nhưng không chuyển được clip (", "Navigation could not be confirmed (") + diag + ')');
+        SyrinNext.report('NAVIGATION_FAILED', { status: navigationStatus, readyState: vNow?.readyState, paused: vNow?.paused, enabled: settings.enabled, autoNext: settings.autoNext, adSkip: settings.adSkip });
         window.__anNoteFeature && window.__anNoteFeature('nav', false, SyrinNext.text(settings, "Tự chuyển clip liên tục thất bại", "Auto-next has repeatedly failed"));
       } catch {}
     } finally {

@@ -244,9 +244,14 @@ chrome.tabs.onRemoved.addListener(id => {
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   (async () => {
     if (sender.id !== chrome.runtime.id) return { ok: false, error: 'unknown-sender' };
-    if (message?.type?.startsWith('SN_BACKUP_')) {
+    if (message?.type?.startsWith('SN_BACKUP_') || message?.type?.startsWith('SN_DATA_')) {
       if (!sender.url?.startsWith(`chrome-extension://${chrome.runtime.id}/`) || (sender.frameId || 0) !== 0) return { ok: false, error: 'extension-page-required' };
       return SyrinStore.execute(message);
+    }
+    if (message?.type === 'SN_DIAGNOSTIC_RECORD') {
+      const platform = SyrinNext.siteOf(sender.url || sender.tab?.url || '');
+      if (!platform || (sender.frameId || 0) !== 0) return { ok: false, error: 'supported-page-required' };
+      return SyrinStore.execute({ ...message, event: { ...message.event, platform } });
     }
     if (message?.type === 'SN_FB_PROFILE_READY') {
       const operation = [...facebookBlocks.values()].find(item => item.tabId === sender.tab?.id);

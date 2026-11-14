@@ -40,6 +40,8 @@ Facebook source resolution accepts legacy delivery fields and the newer ID-bound
 
 Document PiP retains the previous capture until the replacement video has media data and a live video track. A newly captured stream can initially contain no tracks; it remains pending until a track arrives instead of closing PiP or repeatedly replacing that stream. An ended capture is reattached; source-object identity is included in handoff detection. The settings page uses native disclosure sections, with one reveal helper for navigation links and toolbar deep links.
 
+For a video backed by an existing MediaStream, PiP owns cloned tracks. It does not recapture that element: stopping a recaptured track was observed to end the original source too. File/blob-backed video still uses the element capture API. Closing or replacing PiP releases its own stream without stopping the MediaStream source.
+
 PiP starts only through a manual action. Automatic entry on tab visibility or media-session events is retired; a stored legacy auto-PiP setting is inert. Playlist, bulk-download and advanced-filter expansion is frozen during the Facebook beta; existing data and optional controls remain.
 
 Remote URL subscriptions have no runtime entry point. Existing lists and legacy settings are not erased; only host grants outside the supported platform set are retired. Optional host declarations are limited to the supported platforms.
@@ -67,5 +69,9 @@ Format 1 identifies the product and `full-backup` kind, creation time, supported
 Restore replaces supported settings and merges collections, retaining existing local items on identifier conflicts. It never grants permissions. Imported block records go to `fbImportedBlockHistory` with `verified: false`; native confirmations remain in `fbBlockHistory`. The UI labels imported records separately and offers Facebook's own management link for current state.
 
 Before applying changes, the writer persists the pre-restore snapshot and pending intent together. Settings are written before the merged local state; the writer saves that state and clears the pending restore marker in the same `storage.local.set` call, retaining the existing pending-publication mechanism. Browser startup or the next collection command resumes an interrupted restore. A newly confirmed native block record is saved independently of a pending settings restore. The UI can retry, or cancel an incomplete restore by restoring the prior settings before clearing its intent. Cancellation after a completed local commit is not an undo; the pre-restore export remains available. Video tabs should be reloaded to refresh all local playback preferences.
+
+Retained-data cleanup uses that same writer and is restricted to extension pages. Preview returns a group count and a SHA256 version of its current contents without writes. Confirmation deletes only the selected imported-history, pre-restore or pre-upgrade key; pending restores and a changed preview prevent deletion. The UI offers the corresponding export first and explains that other retained copies and exported files remain. Verified Facebook records and Facebook account actions are outside this cleanup operation.
+
+Diagnostic records contain allowlisted reason codes, platform names and selected boolean/media states. The worker derives the platform from the actual supported-page sender and serializes writes with log clearing, retaining at most 50 records. Report generation sanitizes legacy records again. No viewing URLs, account identifiers, free-form messages or automatic uploads are part of the report.
 
 Internal `AUTONEXT_*`, `VIP_ACTION` and `__autoNextApi` identifiers are retained as compatibility interfaces. Product-facing names, repository references and new exports use Syrin Next.

@@ -59,7 +59,16 @@
     backupTooLarge: ['Bản sao vượt giới hạn 2 MB. Dùng xuất thư viện hoặc giữ nguyên bản cài hiện tại.', 'The backup exceeds 2 MB. Use library export or keep the current installation.'],
     recoveryUnavailable: ['Chưa thể tạo bản trước khôi phục. Xuất dữ liệu hiện tại trước khi thử lại.', 'The pre-restore copy could not be prepared. Export the current data before retrying.'],
     importedHistory: ['Lịch sử nhập lại', 'Imported history'],
-    legacyBackup: ['Dữ liệu Auto Next trước nâng cấp', 'Auto Next data before upgrade'], legacyBackupHint: ['Bản gốc được giữ khi nâng cấp lần đầu; khác với bản sao cài đặt hiện tại.', 'The original copy retained on the first upgrade; separate from a backup of current settings.'],
+    retainedData: ['Dọn dữ liệu lưu trên máy', 'Manage retained local data'], dataGroup: ['Nhóm dữ liệu', 'Data group'],
+    retainedHint: ['Xuất bản sao nếu cần giữ dữ liệu. Xóa nhóm đã chọn không bỏ chặn ai trên Facebook và không xóa bản sao trong nhóm khác hoặc file đã xuất.', 'Export a backup if you need to keep the data. Deleting the selected group never unblocks anyone on Facebook or removes copies in other groups or exported files.'],
+    restoreBackup: ['Bản trước lần khôi phục', 'Pre-restore copy'], deleteRetained: ['Xóa nhóm đã chọn', 'Delete selected group'],
+    cleanupSummary: ['{count} mục trong nhóm đã chọn.', '{count} entries in the selected group.'],
+    cleanupEmpty: ['Nhóm này không có dữ liệu trên máy.', 'This group has no retained data on this device.'],
+    cleanupProtected: ['Hoàn tất hoặc dừng lần khôi phục chưa xong trước khi xóa dữ liệu này.', 'Complete or cancel the incomplete restore before deleting this data.'],
+    cleanupConfirm: ['Xóa {count} mục thuộc “{group}” khỏi tiện ích trên máy này? Không thể hoàn tác thao tác xóa. Các nhóm khác và danh sách chặn trên Facebook được giữ nguyên.', 'Delete {count} entries from “{group}” in this installation? This deletion cannot be undone. Other groups and your Facebook block list are unchanged.'],
+    cleanupChanged: ['Dữ liệu đã thay đổi. Xem lại nhóm rồi xác nhận xóa lần nữa.', 'The data changed. Review the group and confirm deletion again.'],
+    cleanupDone: ['Đã xóa nhóm dữ liệu đã chọn trên máy.', 'The selected local data group was deleted.'],
+    legacyBackup: ['Dữ liệu Auto Next trước nâng cấp', 'Auto Next data before upgrade'],
     downloads: ['Tải video', 'Downloads'], allowDownloads: ['Cho phép tải video', 'Allow video downloads'], downloadPermission: ['Quyền tải chỉ được xin khi bạn bật tính năng này.', 'Download permission is requested only when you enable this feature.'],
     playbackTools: ['Điều khiển phát bổ sung', 'Additional playback controls'],
     bulkDownloads: ['Tải hàng loạt', 'Bulk downloads'],
@@ -118,7 +127,9 @@
   }
   async function diagnostics() {
     const { actLog = [], syrinSyncStatus } = await chrome.storage.local.get({ actLog: [], syrinSyncStatus: null });
-    return JSON.stringify({ product: 'Syrin Next', version: chrome.runtime.getManifest().version, generatedAt: new Date().toISOString(), sync: syrinSyncStatus?.state || 'unknown', events: actLog.slice(-50).map(event => ({ at: new Date(event.t).toISOString(), kind: event.k, platform: event.site })), redacted: ['URLs', 'authors', 'titles', 'account identifiers', 'message details'] }, null, 2);
+    const events = actLog.slice(-50).map(SyrinNext.diagnosticEvent).filter(Boolean).map(event => ({ at: new Date(event.t).toISOString(), ...(event.code ? { code: event.code, platform: event.platform, state: event.state } : { kind: event.k, platform: event.site }) }));
+    const sync = ['synced', 'local-only', 'pending', 'capacity', 'upgrade-required'].includes(syrinSyncStatus?.state) ? syrinSyncStatus.state : 'unknown';
+    return JSON.stringify({ product: 'Syrin Next', format: 2, version: chrome.runtime.getManifest().version, generatedAt: new Date().toISOString(), sync, events, redacted: ['URLs', 'authors', 'titles', 'account identifiers', 'message details'] }, null, 2);
   }
   function link(raw, label) {
     const url = SyrinNext.cleanPage(raw);

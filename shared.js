@@ -10,6 +10,8 @@
   });
   const settingRanges = Object.freeze({ endOffset: [-10, 10, .5], bulkLimit: [10, 500, 1], durMin: [0, 36000, 1], durMax: [0, 36000, 1], introSkip: [0, 60, 1] });
   const backupLimit = 2_000_000;
+  const retainedData = Object.freeze({ importedHistory: 'fbImportedBlockHistory', restoreBackup: 'syrinRestoreRecovery', legacyBackup: 'syrinLegacyBackup' });
+  const diagnosticCodes = new Set(['NAVIGATION_FAILED', 'DOWNLOAD_NO_VIDEO', 'DOWNLOAD_SOURCE_UNVERIFIED', 'DOWNLOAD_PERMISSION_REQUIRED', 'DOWNLOAD_FAILED', 'DOWNLOAD_CANCELLED', 'DOWNLOAD_COMPLETE', 'PIP_CAPTURE_PENDING', 'PIP_CAPTURE_UNSUPPORTED', 'PIP_OPEN_FAILED', 'PIP_PLAY_FAILED', 'FACEBOOK_BLOCK_CONFIRMED']);
   const platforms = Object.freeze({
     facebook: { name: 'Facebook Reels', hosts: ['facebook.com', 'www.facebook.com', 'm.facebook.com'], path: /^\/reels?(?:\/|$)/i },
     instagram: { name: 'Instagram Reels', hosts: ['www.instagram.com'], path: /^\/(?:reels?|p)(?:\/|$)/i },
@@ -69,7 +71,21 @@
     let pending = Promise.resolve();
     return task => { const result = pending.then(task, task); pending = result.catch(() => {}); return result; };
   }
+  function diagnosticEvent(event) {
+    if (!event || !Number.isFinite(event.t) || event.t < 0 || event.t > 8.64e15) return null;
+    if (!diagnosticCodes.has(event.code)) return ['nav', 'dl', 'block', 'warn'].includes(event.k) && Object.hasOwn(platforms, event.site) ? { t: event.t, k: event.k, site: event.site } : null;
+    if (!Object.hasOwn(platforms, event.platform)) return null;
+    const state = {}, input = event.state || {};
+    for (const key of ['paused', 'enabled', 'autoNext', 'adSkip', 'backgroundPlay', 'liteMode', 'online']) if (typeof input[key] === 'boolean') state[key] = input[key];
+    if (Number.isInteger(input.readyState) && input.readyState >= 0 && input.readyState <= 4) state.readyState = input.readyState;
+    if (['ready', 'advancing', 'navigation-failed', 'buffering', 'waiting', 'held', 'blocking', 'off', 'snoozed', 'typing', 'ads-only'].includes(input.status)) state.status = input.status;
+    return { t: event.t, code: event.code, platform: event.platform, state };
+  }
+  function report(code, state = {}) {
+    try { return chrome.runtime.sendMessage({ type: 'SN_DIAGNOSTIC_RECORD', event: { code, platform: siteOf(globalThis.location?.href), state } }).catch(() => {}); }
+    catch { return Promise.resolve(); }
+  }
   const origins = site => (platforms[site]?.hosts || []).map(host => `https://${host}/*`);
   const scripts = ['shared.js', 'ui.js', 'content.js', 'facebook.js', 'media.js', 'features.js'];
-  globalThis.SyrinNext = Object.freeze({ defaults, settingRanges, backupLimit, platforms, siteOf, relevant, enabled, enabledOnSite, typing, click, language, text, facebookProfile, cleanPage, bytes, serialize, origins, scripts });
+  globalThis.SyrinNext = Object.freeze({ defaults, settingRanges, backupLimit, retainedData, diagnosticEvent, report, platforms, siteOf, relevant, enabled, enabledOnSite, typing, click, language, text, facebookProfile, cleanPage, bytes, serialize, origins, scripts });
 })();
