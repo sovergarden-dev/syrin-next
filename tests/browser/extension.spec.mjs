@@ -171,7 +171,7 @@ test('real Document PiP follows a replacement media stream while lite mode is en
   await page.locator('[data-act="pip"]').click();
   const pipState = () => extension.evaluate(async tabId => (await chrome.scripting.executeScript({ target: { tabId }, func: () => {
     const video = window.documentPictureInPicture?.window?.document.querySelector('video');
-    return video?.srcObject ? { id: video.srcObject.id, width: video.videoWidth, live: video.srcObject.getVideoTracks().every(track => track.readyState === 'live') } : null;
+    return video?.srcObject ? { id: video.srcObject.id, width: video.videoWidth, live: video.srcObject.getVideoTracks().length > 0 && video.srcObject.getVideoTracks().every(track => track.readyState === 'live') } : null;
   } }))[0].result, tabId);
   await expect.poll(pipState).toMatchObject({ width: 320, live: true });
   const first = await pipState();
@@ -189,6 +189,10 @@ test('real Document PiP follows a replacement media stream while lite mode is en
   await expect.poll(pipState).toMatchObject({ width: 320, live: true });
   await extension.evaluate(async tabId => chrome.scripting.executeScript({ target: { tabId }, func: () => { window.documentPictureInPicture.window.close(); clearInterval(window.fixtureDraw); } }), tabId);
   await phase('observe Document PiP closure', () => expect.poll(pipState).toBe(null));
+  await expect.poll(() => page.evaluate(() => {
+    const video = document.querySelector('video');
+    return { paused: video.paused, live: video.srcObject.getVideoTracks().length > 0 && video.srcObject.getVideoTracks().every(track => track.readyState === 'live') };
+  })).toEqual({ paused: false, live: true });
   await extension.evaluate(() => chrome.storage.sync.set({ liteMode: false }));
   await page.close();
 });

@@ -71,3 +71,20 @@ test('active smart PiP follows a replaced video in lite mode', async t => {
   tick(); await f.flush();
   assert.equal(activeStream.getVideoTracks()[0].readyState, 'live');
 });
+
+test('closing PiP releases only its own cloned MediaStream tracks', async t => {
+  const f = await fixture(); t.after(f.close);
+  const sourceTrack = { readyState: 'live', stop() { this.readyState = 'ended'; } };
+  const cloneTrack = { readyState: 'live', stop() { this.readyState = 'ended'; } };
+  const stream = (id, track) => ({ id, getTracks: () => [track], getVideoTracks: () => [track] });
+  const video = f.document.querySelector('video');
+  video.srcObject = { ...stream('source-stream', sourceTrack), clone: () => stream('owned-copy', cloneTrack) };
+  video.captureStream = () => stream('recaptured-source', sourceTrack);
+  const pipDocument = f.document.implementation.createHTMLDocument('PiP');
+  f.window.documentPictureInPicture = { requestWindow: async () => ({ document: pipDocument, addEventListener() {}, close() {} }) };
+  await f.send({ type: 'VIP_ACTION', action: 'pip' });
+  await f.send({ type: 'VIP_ACTION', action: 'pip' });
+  assert.equal(sourceTrack.readyState, 'live');
+  assert.equal(cloneTrack.readyState, 'ended');
+  assert.equal(video.paused, false);
+});

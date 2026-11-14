@@ -39,6 +39,8 @@
 
 ### Fixed
 
+- Clone an existing MediaStream for PiP so closing or replacing its capture cannot stop the source video.
+
 - Cancel pending navigation strategies when automation is disabled and keep one transition per navigation operation.
 - Scope sponsored-content detection to the current Reel.
 - Observe late sponsored-label changes in the active Reel, including text and visibility changes, while ignoring neighboring Reels and caption/comment labels.

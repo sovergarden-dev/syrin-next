@@ -275,7 +275,8 @@
     try {
       if (pipPending?.stream.getVideoTracks().some(track => track.readyState === 'ended')) { stopPipStream(pipPending.stream); pipPending = null; }
       if (!pipPending) {
-        const stream = v.captureStream ? v.captureStream() : (v.mozCaptureStream ? v.mozCaptureStream() : null);
+        // Recapturing a MediaStream element can couple stop() to its source tracks.
+        const stream = typeof v.srcObject?.clone === 'function' ? v.srcObject.clone() : v.captureStream ? v.captureStream() : (v.mozCaptureStream ? v.mozCaptureStream() : null);
         if (!stream) return 'unsupported';
         pipPending = { video: v, key, stream };
       }
