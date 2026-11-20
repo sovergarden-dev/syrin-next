@@ -6,6 +6,8 @@
 
 - [Runtime and persistence](arch/runtime.md)
 - [Beta installation and data transfer](ref/beta-install.md)
+- [Beta tester tasks in Vietnamese](ref/beta-test.vi.md) and [English](ref/beta-test.en.md)
+- [Tester feedback form](ref/beta-feedback.md)
 - [Legacy release archive](https://github.com/sovergarden-dev/syrin-next/blob/c0805277e57e22fc18ecb663e2da49696030a36e/README.md)
 - [Implementation verification](research/syrin-next-verification.md)
 - [Offline collection synchronization](research/offline-collection-sync.md)

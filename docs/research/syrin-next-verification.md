@@ -1,6 +1,6 @@
 # Syrin Next implementation verification
 
-Status: amended 2026-11-14. See [Amendments](#amendments) for current verification results.
+Status: amended 2026-11-20. See [Amendments](#amendments) for current verification results.
 
 ## Start time
 
@@ -180,3 +180,58 @@ The four short ABBA comparison windows kept the same clip and process set. After
 The control transition exceeded its 45-second deadline around the PiP-to-next-phase boundary. The slow-network segment was not completed, and no throttled-network success is claimed. The replacement direct-context reader in `artifacts/live-next-standalone-2026-11-14T06-21-45-064Z` then stopped at 1,832.305 seconds (30.5 minutes) after three consecutive 15-second read deadlines. Its process-set changes and missing measurements invalidate a complete ABBA comparison. Missing metrics are not reported as zero. Both attempts retain raw samples, phase markers and failure receipts; the cause of the loss of responsiveness remains unresolved.
 
 No independently identifiable sponsored-Reel sample appeared in these probes. The final state is **NOT_MET** for the accepted long watch and **NOT_VERIFIED** for live sponsored skipping and the planned slow-network scenario. Google Sync remains explicitly deferred. The bounded minimized/PiP observations remain useful evidence, but do not close those gates or justify a stable public release.
+
+### 2026-11-14 — structured diagnostics, cleanup and PiP ownership
+
+The owner accepted the follow-up review and will personally invite 3–5 testers and return feedback. Diagnostic records now use an allowlist of reason codes, platform and playback/settings fields, with serialized writes and clearing. Export sanitizes legacy records and discards malformed/private fields. Retained-data management previews, exports and deletes one selected history/backup group. It rejects pending restores and a group whose SHA256 version changed after preview. No cleanup operation performs a Facebook block/unblock or deletes another group or an exported file.
+
+The initial five boundary cases failed before implementation (`artifacts/stability-boundaries-red.log`). The related group later passed 42/42; the stale-preview version assertion has its own failing-before receipt. The real Chromium cleanup UI exercised export, default-cancel focus, cancellation, changed-preview rejection, deletion, preserved native block history and incomplete-restore protection. The legacy export button was consolidated into that section. Refreshed Store screenshots use synthetic data and were visually inspected.
+
+The first full browser run recorded four passes and three failures (`artifacts/stability-browser.log`): settings teardown timeout, a native-profile page-event timeout and a PiP replacement failure. A separate real Chromium probe showed that stopping one stream returned by a MediaStream-backed video's `captureStream()` ended both the source track and another captured track (`artifacts/capture-track-probe.json`). PiP now clones the existing MediaStream. The ownership/log-clear regressions failed before correction, then their related suite passed 27/27. All three fresh-profile PiP repetitions passed, including source liveness after PiP closes (`artifacts/pip-owned-stream-browser.log`).
+
+The final source suite passed 70/70 with no skips (`artifacts/stability-final-unit.log`). A native-profile repetition still had one failure in three while waiting for tab closure; a later instrumented repetition passed three of three in 53.6 seconds. The added failure-state attachment did not change the runtime, assertions, timeouts or retry count. Those passes do not establish the cause of the earlier transport/teardown failures. Their traces remain under `artifacts/stability-browser-failures` and `artifacts/native-profile-cold-failures`.
+
+### 2026-11-14 — completed one-hour observation
+
+The previous outer deadline race could leave its phase function running after the driver had reported a timeout. The new live observer pushes small samples and native media/lifecycle events; its driver has an independent host heartbeat and browser-root measurements. Each control request checks the aborted state before and after awaiting, preventing continuation to another action after a timed-out request. No worker inspector or background-throttling override was added. This corrects measurement behavior, not a proven root cause of every earlier responsiveness loss.
+
+The first startup failed DNS before observing Facebook (`artifacts/live-watch-BCXbZA`). After Windows could resolve and reach the host, a distinct short run completed 212.6 seconds (`artifacts/live-watch-MZoB4m`). A subsequent 1,001-second run was deliberately stopped to apply the independently reproduced PiP ownership fix (`artifacts/live-watch-qowc1Y`). None is added to the final run.
+
+The repaired runtime completed a single 3,609.393-second main watch in installed Chrome 152.0.7977.76 (`artifacts/live-watch-Cu0teo`). All eight runtime hashes still matched. Six integer clip identities were observed. Four native ended events were followed by different clip identities after 0.636, 1.078, 1.058 and 5.242 seconds; no manual Next was issued for those transitions. The sole manual Next was separately recorded at the start of the slow-network phase.
+
+The inactive-tab phase had 40 native inactive-tab records. The 20-minute minimized phase had 80 confirmed minimized-window records, with page samples spanning 1,194.999 seconds. Media time advanced across 229 adjacent same-clip sample pairs. The largest page-sample gap was 33.283 seconds; this bounds the evidence and does not prove every intervening frame. The 10-minute PiP phase had 120 samples with a live track and nonzero frame width on one clip. Its cross-clip behavior is supported separately by real browser fixtures and earlier bounded live observations, not by that single-clip phase.
+
+With a 150 ms latency and 250,000 bytes/s download limit, two waiting events on the new clip were followed by playing on that same clip after 1.550 and 3.043 seconds. Later unthrottled waiting also recovered on the same clip. Buffering was therefore observed, not inferred merely from a network setting. No sample reported navigation failure, but that is not exhaustive proof between samples. One optional browser-window/CPU read exceeded five seconds; renderer events and the host heartbeat continued. Native tab-activation notifications became stale after PiP, so later requested visible-phase labels are not treated as freshly observed active-tab state.
+
+Before the main watch, the same clip had a running AudioContext and live audio track, with nonzero decoded RMS during PiP and background playback. Source mute was off and volume was 0.15. Only numeric measurements were retained, no audio recording. This checks the decoded signal path, not physical speaker output or perceived audio quality. The main watch was muted and excluded that preliminary check from its clock.
+
+The one-hour measurement gate is now completed with the stated observation limits. Google Sync remains deferred; public distribution, new-tester feedback and unobserved compatibility cases remain separate. No new live account block, unblock, invitation, push or Store upload was performed.
+
+The distinct bounded sponsored-content probe observed 17 clip identities before a recorded manual Next exceeded its 15-second deadline (`artifacts/live-watch-yCk0rg`). It captured no qualifying native sponsored label or ad-skip badge. Seventeen manual Next requests were logged, including the final timed-out request; they are not counted as automatic transitions. Live sponsored skipping remains NOT_VERIFIED. This failure does not shorten or extend the separate completed one-hour session.
+
+The final-source master-switch comparison completed 242.255 seconds in its own session (`artifacts/live-watch-2Yf2Ea`). It retained the extension in both conditions and looped the same clip. After discarding the first 30 seconds of each block, the first on block had only one eligible point, so it supplied no interval. The later off intervals had stable process sets and measured 52.14 and 56.38 percent of one CPU core over 30 and 15 seconds respectively; the final on interval measured 65.81 over 15 seconds. Fourteen memory reads failed. Last valid total private-memory snapshots were 852.21 MiB off and 855.62 MiB on. The observed on value was higher in that small sample; it is not evidence of a resource saving. Instrumented whole-Chrome measurements with incomplete ABBA coverage do not establish extension-only overhead or a memory leak. No missing value was replaced with zero.
+
+
+### 2026-11-14 — final PiP playback-state refinement
+
+A final review reproduced a paused source with a still-playing cloned preview. The existing public PiP regression failed before correction (`artifacts/pip-pause-red.log`). The preview now mirrors source play/pause rather than relying on autoplay. Track-set/lifetime/enabled changes inside the same MediaStream trigger a new owned copy; ended sources release their copies without repeated capture. A first-frame regression also reproduced replacement of a live capture merely because its width was still zero (`artifacts/pip-first-frame-red.log`). That recapture condition was removed. Enabled-track and ended-source regressions retain their own failing-before receipts.
+
+The final source suite passed 71/71 with zero skips (`artifacts/playback-refinement-unit.log`). Real Chromium verified pause/resume in the PiP fixture (`artifacts/pip-pause-browser.log`). A separate live Facebook probe completed 215.177 seconds across six phases with all final runtime hashes unchanged (`artifacts/live-watch-ia1lFY`). Direct observations recorded source and preview paused together, then both resumed with a 1280-pixel PiP frame. Those manual test actions are explicitly logged.
+
+The preceding 3,609-second watch remains evidence for the earlier runtime revision. Only features.js changed afterward; the final short probe and browser checks verify that refinement. The earlier long watch and resource comparison are not silently relabeled as final-revision measurements.
+
+The first candidate ZIP passed six browser cases and failed the native-profile case while a Chrome tab remained loading and Playwright had not delivered its page event (`artifacts/package-before-pause.log`). A bounded failure attachment confirmed the extra Chrome tab existed; it does not prove why page delivery stalled. The source readiness handshake already creates an owned blank tab before registering navigation readiness, so no speculative account-blocking production change was made. A headed Windows diagnostic passed that same native-profile case with unchanged assertions and budgets (`artifacts/native-profile-headed.log`). Final artifact checks record their browser mode explicitly.
+
+### 2026-11-18 — packaged tester kit and profile cleanup
+
+The extracted final beta archive (`SyrinNext_3.20.0-beta.zip`, 40 explicit files) passed all 7/7 isolated Chromium cases in headed Windows mode with unchanged assertions, zero retries and zero unexpected network requests. All 71/71 unit tests, syntax/manifest/link checks and release-metadata checks also passed, and all eight measured runtime file hashes continue to match the post-refinement Facebook probe (`artifacts/live-watch-ia1lFY`). Intermittent headless Windows cold-profile/teardown timeouts remain retained as an open environment limit rather than declared resolved.
+
+`npm run package:test-kit` verified exact archive-to-source byte correspondence and created `SyrinNext_3.20.0-test-kit.zip` with the nested beta archive, bilingual tester guides, feedback template, `BUILD.txt` and `SHA256SUMS.txt`. All owned temporary browser profiles in the OS temporary directory, including the previously retained secondary-account soak profile, were verified unused and removed. Final archive digests and verification receipts are recorded in `artifacts/handoff-receipt.json`. No push, release, Store submission or tester communication was performed.
+
+### 2026-11-20 — resumption and receipt correction
+
+The current eight measured runtime hashes still match the final 215.177-second Facebook probe. The 3,609-second watch and 242-second resource comparison preceded the last PiP refinement; they do not measure its final code. The 2026-11-18 logs retain 71/71 unit passes and 7/7 headed packaged-browser passes. These results do not resolve the earlier intermittent headless failures.
+
+The previous paragraph's receipt reference is stale: `artifacts/handoff-receipt.json` identifies an older 32-file archive. The current 40-file beta and tester kit are identified by `artifacts/handoff-2026-11-20/receipt.json`. The resumption reconciles documentation before packaging and records verification against those exact bytes there.
+
+The former secondary-account profile path is absent, and no matching owned live/test process was found at resumption. The preserved 2026-11-14 cleanup receipt records a rejected deletion. The current check establishes absence, not who removed the profile or when; no deletion was attempted during this resumption. No new Facebook account action or public distribution was performed.

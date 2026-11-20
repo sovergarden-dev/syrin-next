@@ -1,8 +1,10 @@
 # Syrin Next
 
+Bộ thử cho nhóm nhỏ gồm [hướng dẫn tiếng Việt](docs/ref/beta-test.vi.md), [tiếng Anh](docs/ref/beta-test.en.md) và [phiếu phản hồi](docs/ref/beta-feedback.md). Chủ dự án gửi trực tiếp; chưa có bản trên Chrome Web Store. Lệnh `npm run package:test-kit` kiểm tra ZIP khớp mã nguồn, đóng gói tài liệu và tạo mã gói/checksum để đối chiếu phản hồi với đúng bản cài.
+
 Xem Facebook Reels liền mạch, bỏ qua Reel được tài trợ và chủ động chặn tác giả trên Facebook.
 
-**Bản phát triển trên nền Auto Next 3.20.0. Đã có kiểm thử Facebook thật cho luồng chặn, PiP, phát nền và tải video; vẫn cần beta dài hơn trước khi phát hành ổn định.** Repo: [sovergarden-dev/syrin-next](https://github.com/sovergarden-dev/syrin-next).
+**Bản phát triển trên nền Auto Next 3.20.0. Đã có kiểm thử Facebook thật cho luồng chặn, PiP, phát nền, tải video và phiên xem một giờ với các giới hạn đo được ghi rõ. Quảng cáo thật và phản hồi nhóm thử vẫn chưa được xác minh trước khi phát hành ổn định.** Repo: [sovergarden-dev/syrin-next](https://github.com/sovergarden-dev/syrin-next).
 
 ## Sử dụng
 

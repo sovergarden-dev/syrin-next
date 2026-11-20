@@ -6,6 +6,8 @@
 
 - Add structured diagnostic reason codes and serialized, bounded recording without free-form private details.
 - Add group-specific export and confirmed deletion of retained local history/backups, protecting pending restores and stale previews.
+- Add bilingual small-group tester tasks, a feedback form and a test-kit packager with archive checksums.
+- Add opt-in live probes with redacted observations, bounded controls and independent host heartbeats.
 
 - Add Facebook blocking through an owned author-profile tab and Facebook's native confirmation, verified local block history and serialized collection updates.
 - Add a dedicated bilingual settings/library page, timed auto-next suspension, previous-clip control and redacted diagnostic exports.
@@ -48,6 +50,7 @@
 
 - Clone an existing MediaStream for PiP so closing or replacing its capture cannot stop the source video.
 - Serialize activity-log clearing with diagnostic writes so old events cannot reappear after clearing.
+- Reject stale or altered extension archives before browser verification or test-kit packaging.
 
 - Cancel pending navigation strategies when automation is disabled and keep one transition per navigation operation.
 - Scope sponsored-content detection to the current Reel.

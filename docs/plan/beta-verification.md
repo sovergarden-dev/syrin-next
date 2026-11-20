@@ -1,56 +1,49 @@
 # Syrin Next beta verification
 
-Started 2026-11-14 after the [completed implementation](done/syrin-next.md). Scope follows the [Facebook-first product](../biz/product.md). The owner requested continued work; publication and pushing remain separate.
+Updated 2026-11-20. Scope follows the [Facebook-first product](../biz/product.md). Earlier implementation and evidence remain in the [completed plan](done/syrin-next.md) and [verification history](../research/syrin-next-verification.md#amendments).
 
-## Accepted refinements
+## Accepted stability and feedback pass
 
-Authorized on 2026-11-14 by the owner: "đồng ý tất cả và tiếp tục" after the seven-item review. Local commits are included; public publication remains separate.
+The owner accepted the five follow-up recommendations and will personally invite 3–5 testers and return their reports. Local commits are authorized. No push, release, Store upload, deployment or messages to other people are authorized for the agent. Google Sync verification remains explicitly deferred.
 
-- [x] Separate sponsored-Reel skipping from end-of-clip auto-next, retaining master disable and timed suspension.
-- [x] Make CI validate the extracted ZIP before uploading it.
-- [x] Investigate cold Chromium waits with phase timings and failure traces; preserve strict outcomes.
-- [x] Reduce the default settings surface and collapse advanced/library/experimental controls.
-- [x] Establish a stable beta identity with a safe data-transfer path.
-- Deferred by the owner on 2026-11-14: actual Google Sync. It remains unverified and is excluded from this beta pass.
-- [x] Retire remote URL subscriptions from the first beta while preserving imported lists and previously saved data.
-- [x] Apply MIT licensing and prepare coherent local commits with a package receipt in the local handoff.
-
-The existing two verified Facebook blocks must not be repeated. The owner selected MIT and confirmed that no Chrome Web Store item exists. The pinned unpacked beta identity does not reserve a future Store identity.
-
-## Accepted next pass
-
-The owner accepted the five-item follow-up review on 2026-11-14. Follow the [Facebook-first product](../biz/product.md); no push, Store submission or publication is authorized.
-
-- [x] Detect sponsored labels that appear after the initial checks, without scanning unrelated Reels or treating captions as ads.
-- [x] Add versioned local backup, import preview and a recoverable restore of settings, collections and historical block records. Imported history must never perform Facebook actions or imply a new external verification.
-- [ ] Measure a 60–90 minute live Facebook session with the secondary account, including background/PiP transitions and a bounded enabled/disabled performance comparison. Record actual duration and any unobserved cases.
-- [x] Retire automatic PiP, retain manual PiP and preserve existing playlist/bulk/filter data while freezing expansion of those advanced features.
-- [x] Prepare bilingual onboarding/support and a reviewable Chrome Web Store submission folder with real UI screenshots, privacy text and an honest compatibility statement.
-
-The sponsored-label regression was reproduced before this pass: a label present immediately triggered one navigation; the same label inserted after five seconds triggered none during the next eight seconds. This was a controlled fixture, not a live ad.
-
-## Earlier verification
-
-- [x] Exercise independent offline collection edits and deletions through the existing storage API; repair reproduced loss and verify upgrades in two isolated Chromium profiles. Live Google cloud delivery remains unverified.
-- [x] Exercise repeated playback transitions and teardown: a 1,310-second baseline exposed four premature watchdog skips; the corrected 373-second run retained and resumed a buffering clip with no rescue skip.
-- [x] Check minimized playback with Chromium's ordinary background scheduling and the owner's secondary Facebook login; verify override cleanup after disabling. Inactive-tab playback also has the earlier bounded smoke evidence.
-- [ ] Observe sponsored-Reel handling if an actual sample appears; do not manufacture a live pass from fixtures.
-- [x] Update current behavior, evidence, development package and local checkpoint after the fixes. The exact final package receipt is kept in the local artifacts directory.
+- [x] Add structured diagnostic reason codes with bounded, serialized recording and sanitized exports.
+- [x] Add export and confirmed deletion for retained local history/backups, protecting pending restores and changed previews; consolidate legacy backup export.
+- [x] Repair the reproduced PiP MediaStream ownership defect and verify that closing PiP preserves the source tracks.
+- [x] Complete and review a continuous 60-minute Facebook watch on the pre-refinement runtime across visible, background, minimized, PiP and slow-network phases; retain sampling gaps and observed-state limits.
+- [x] Refresh the bounded master-on/off CPU/memory comparison on that measured runtime; retain missing readings and refrain from an extension-only savings claim.
+- [ ] Observe and independently verify an actual sponsored-Reel sample.
+- [x] Measure decoded audio signal during PiP and background playback; keep physical speaker output a separate user observation.
+- [x] Prepare bilingual small-group tasks and a feedback template.
+- [x] Package and verify the extension ZIP and tester kit; retain the exact archive hashes and browser mode in the local handoff receipt.
+- [x] Recheck the former secondary-account profile path and owned test processes at resumption: the path is absent and no matching process is running.
+- [ ] Receive the owner's 3–5 tester reports and use them to prioritize usability and feature subtraction.
 
 ## Current evidence
 
-The current source passes 64 unit cases with no skips. The full six-case browser suite passed before the final restore-boundary and preview-localization corrections; the strengthened two-profile restore case passed after those corrections. Final extracted-package verification and the immutable archive hash are recorded in the local handoff receipt. The previous PiP correction passed three fresh-profile Chromium repetitions. Earlier synthetic two-profile upgrade/conflict evidence stays separate from Google cloud delivery. See the [verification amendments](../research/syrin-next-verification.md#amendments) and [offline sync decision](../research/offline-collection-sync.md). No additional live Facebook block or unblock was performed.
+The current runtime passed 71/71 unit cases with no skips. Five initial diagnostic/cleanup cases failed before implementation; changed-preview and track-ownership/log-clearing regressions also have failing-before receipts. The cleanup UI passed in a real isolated Chromium profile, including cancellation, export, selected-group deletion, preservation of verified history and protection of an incomplete restore. The strengthened full-suite run additionally exercised data changes while a confirmation was open.
 
-The accepted 60–90 minute watch remains **NOT_MET**. The longest new attempt stopped at 55.3 minutes including the initial four-minute comparison; another stopped at 30.5 minutes. Both hit probe/control deadlines. The cause is unresolved, so these failures are neither hidden nor attributed to the extension without a reproduction. Bounded evidence includes 1,213.7 seconds of sampled minimized-window coverage and manual PiP following three clip/stream identities. The slow-network phase was not completed. Attempts are not added together, and noisy whole-browser measurements do not establish an extension-only CPU or memory saving.
+The initial browser suite recorded four passes and three failures: a settings teardown timeout, a native-profile page-event timeout and a PiP replacement failure. An independent Chromium probe then reproduced a captured-track stop ending the original MediaStream source. The repair clones the original stream; all three fresh-profile PiP repetitions passed, including source liveness after PiP closes. The two transport/teardown failures remain retained and are not silently declared fixed. Final exact-package results belong in the local handoff receipt.
 
-## Remaining beta scope
+The push-observation short probe completed 212.6 seconds across six phases, with 46 samples and a maximum in-phase sample gap of 5.002 seconds. PiP had live frames in its eight samples. A subsequent 1,001-second run was deliberately stopped to apply the independently reproduced PiP correction. Neither duration counts toward the final one-hour run. An earlier DNS failure happened before Facebook was observed.
 
-The sponsored-Reel item above remains unverified because no independently identifiable live sample was captured. The owner reported that Google refused sign-in in the isolated Chrome sessions; both sessions were closed and their temporary profiles removed. Live Google Sync therefore remains unverified. Alternate native Facebook languages/layouts, longer sessions and the experimental non-Facebook adapters still need separate evidence. This plan stays open for that scope; no publication is implied.
+The pre-refinement run completed 3,609.393 seconds with its eight runtime hashes unchanged during measurement. It recorded 722 samples including the preliminary audio check, four ended-to-new-clip transitions and one separately logged manual Next under the network limit. The 20-minute minimized phase had 80 confirmed minimized-window observations; the longest page-sample gap was 33.283 seconds, so uninterrupted frame-by-frame playback is not claimed. PiP had live frames in all 120 samples of its 10-minute phase. The slow-network phase observed same-clip waiting-to-playing recoveries after 1.550 and 3.043 seconds. One optional browser-window/CPU read timed out; main observation continued.
 
-Cold-profile investigation reproduced delayed worker-debugging calls and PiP captures without live tracks. The harness now uses extension-page API calls, and PiP waits for a live track before handoff. Earlier failures remain recorded; targeted repetitions do not establish that every cold run is stable. Keep phase timings and failure traces; no assertion, timeout or zero-retry setting was relaxed.
+The preliminary audio check recorded a running AudioContext, a live audio track and nonzero decoded signal on the same clip during PiP and an inactive tab. No recording was saved; this does not prove physical speaker output. The main watch was muted and excludes the audio-check time. Native tab-state notifications became stale after PiP; the later phases retain their requested labels without claiming freshly verified active-tab state. The actual minimized-window samples and earlier inactive-tab evidence are separate.
+
+The distinct 242.3-second master-switch comparison completed all four blocks, but the first on block lacked a settled interval and 14 process-memory readings failed. Eligible same-clip/same-process intervals observed 52.14–56.38 percent of one CPU core off and 65.81 on; last valid total private-memory snapshots were 852.21 MiB off and 855.62 on. These short whole-browser samples do not establish extension-only cost, savings or a leak. The bounded ad probe observed 17 clip identities without a qualifying sponsored label, then stopped on a manual-Next deadline. Live sponsored skipping remains unverified.
+
+The 2026-11-20 resumption found no matching owned live/test browser process and confirmed that the former secondary-account profile path is absent. The earlier deletion rejection remains recorded; this resumption did not delete a profile or establish when it was removed. Exact-package results and archive checksums belong in the ignored local receipt at `artifacts/handoff-2026-11-20/receipt.json`. The tester kit includes its own build code and checksums.
+
+## Compatibility and limits
+
+Desktop Facebook Reels is the supported focus. Real-account observations use the owner's secondary account and installed Google Chrome 152 on Windows; automated fixtures use the installed Playwright Chromium build. Chrome 116 is the declared minimum, not a claim of tested behavior on every version. Other platforms, alternate Facebook layouts/languages and unobserved media encodings remain separate verification work.
+
+The owner reported Google refusing sign-in in the earlier isolated Chrome sessions. No sign-in restriction was bypassed. Synthetic two-profile storage tests prove the extension's merge/restore behavior, not Google cloud transport. The [manual transfer path](../ref/beta-install.md) remains available.
+
+Playlist, bulk-download and advanced-filter expansion stays frozen. Existing data remains available. Automatic PiP and remote subscriptions remain retired. A stable public release is not implied by preparation of the [tester tasks](../ref/beta-test.vi.md) or the separate Store draft folder.
 
 ## Boundaries
 
-Two selected Facebook profiles were previously verified blocked. Do not repeat or reverse those actions. This phase needs no additional account mutation. Keep account identifiers, video metadata and browser profiles out of the repo and deliverable. Do not access the normal Chrome profile.
+Do not repeat or reverse the two previously verified Facebook blocks. Keep the normal Chrome profile untouched. Use only the explicitly owned temporary secondary-account profile for live work, with redacted evidence. Keep interrupted attempts separate, and distinguish actual native observations from fixtures, planned actions and missing measurements.
 
-Synthetic two-device storage delivery can prove collection conflict handling but cannot prove Google's live cloud transport. A bounded watch run is recorded with its measured duration and transitions. All unobserved external cases remain explicitly unverified.
+The one-hour run preceded a final PiP playback-state refinement in features.js. After that refinement, a distinct 215.177-second Facebook probe matched all final runtime hashes and verified source/preview pause together, resume together and a 1280-pixel PiP frame. The earlier one-hour and CPU observations retain their original revision and are not represented as measurements of the changed PiP path. The extracted final beta archive passed all 7/7 isolated Chromium checks in headed Windows mode; intermittent headless Windows cold-profile timeouts remain recorded separately.

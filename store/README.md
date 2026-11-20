@@ -41,6 +41,8 @@ The current ZIP has a separate unpacked beta key and a development label. A sepa
 
 The proposed public privacy URL is the repository's rendered `PRIVACY.md` on the release branch after an authorized push. The local privacy document and new issue template are not yet published; verify their public URLs before submission.
 
-Open evidence gates: an independently identifiable live sponsored-Reel sample, the accepted long Facebook session and slow-network scenario, alternate native Facebook layouts/languages and experimental non-Facebook adapters. The longest new probe stopped at 55.3 minutes including comparison setup; a subsequent attempt also lost probe responsiveness. The one-hour watch is NOT_MET, not a completed test. Google Sync is deferred, not passed. This preparation does not assert Store approval or stable-release readiness.
+The pre-refinement runtime completed a 3,609-second Facebook watch, including 20 minutes minimized, 10 minutes in PiP and a bounded slow-network phase. The final PiP playback-state refinement was then checked in a separate 215-second live probe that matched the final runtime hashes and verified pause/resume together. The longest page-sample gap was 33.283 seconds, and later tab-activation notifications became stale; this is not a claim of seamless playback under every browser policy. Decoded audio was measured separately; physical speaker output was not verified. See the [verification record](../docs/research/syrin-next-verification.md).
+
+Open evidence gates include an independently identifiable live sponsored-Reel sample, new-tester feedback, alternate native Facebook layouts/languages and experimental non-Facebook adapters. Google Sync is deferred, not passed. This preparation does not assert Store approval or stable-release readiness.
 
 This folder is excluded from the unpacked extension ZIP; its assets are for the Store listing only.

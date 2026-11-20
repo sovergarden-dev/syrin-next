@@ -29,9 +29,23 @@ files = [
     'docs/research/syrin-next-verification.md',
     'docs/plan/beta-verification.md', 'docs/research/offline-collection-sync.md',
     'docs/ref/beta-install.md',
+    'docs/ref/beta-test.vi.md', 'docs/ref/beta-test.en.md', 'docs/ref/beta-feedback.md',
     '_locales/en/messages.json', '_locales/vi/messages.json',
 ]
 files += [str(path.relative_to(root)).replace('\\', '/') for path in sorted((root / 'icons').glob('*.png'))]
+
+def verify_archive(archive, manifest):
+    with zipfile.ZipFile(archive) as package:
+        if package.testzip() is not None:
+            raise SystemExit('Archive integrity check failed')
+        if sorted(package.namelist()) != sorted(files):
+            raise SystemExit('Archive file list does not match the current build')
+        if json.loads(package.read('manifest.json')) != manifest:
+            raise SystemExit('Archive manifest does not match the intended identity')
+        for name in files:
+            if name != 'manifest.json' and package.read(name) != (root / name).read_bytes():
+                raise SystemExit('Archive differs from the current source: ' + name)
+
 def main():
     manifest = package_manifest()
     for name in files:
@@ -45,11 +59,7 @@ def main():
                 package.writestr(name, json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
             else:
                 package.write(root / name, name)
-    with zipfile.ZipFile(archive) as package:
-        if package.testzip() is not None:
-            raise SystemExit('Archive integrity check failed')
-        if json.loads(package.read('manifest.json')) != manifest:
-            raise SystemExit('Packaged manifest differs from the intended build')
+    verify_archive(archive, manifest)
     print(f"Created {archive.name}: {len(files)} files, {archive.stat().st_size} bytes")
 
 

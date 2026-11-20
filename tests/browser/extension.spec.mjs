@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const extensionPath = path.resolve(process.env.SYRIN_EXTENSION_PATH || '.');
+const headless = process.env.SYRIN_HEADED !== '1';
 const targetManifest = JSON.parse(await readFile(path.join(extensionPath, 'manifest.json'), 'utf8'));
 const pinnedId = targetManifest.key ? createHash('sha256').update(Buffer.from(targetManifest.key, 'base64')).digest('hex').slice(0, 32).replace(/[0-9a-f]/g, digit => String.fromCharCode(97 + parseInt(digit, 16))) : null;
 let context, extension, extensionId, scratch, unexpectedRequests, phases;
@@ -33,7 +34,7 @@ test.beforeEach(async () => {
 });
 
 async function openFixture(profilePath) {
-  context = await phase('launch fresh Chromium profile', () => chromium.launchPersistentContext(profilePath, { channel: 'chromium', headless: true, ignoreDefaultArgs: ['--disable-extensions'], viewport: { width: 1280, height: 900 }, args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`] }));
+  context = await phase('launch fresh Chromium profile', () => chromium.launchPersistentContext(profilePath, { channel: 'chromium', headless, ignoreDefaultArgs: ['--disable-extensions'], viewport: { width: 1280, height: 900 }, args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`] }));
   const manager = context.pages()[0] || await context.newPage();
   await phase('enable and verify unpacked extension', async () => {
     await manager.goto('chrome://extensions/');
@@ -80,12 +81,22 @@ async function closeFixture() {
 
 test.afterEach(async ({}, info) => {
   try {
+    if (info.status !== info.expectedStatus && extension) {
+      let timer;
+      try {
+        const state = await Promise.race([
+          extension.evaluate(async () => ({ tabs: (await chrome.tabs.query({})).map(tab => ({ id: tab.id, url: tab.url, status: tab.status, active: tab.active })), local: await chrome.storage.local.get(['fbBlockHistory', 'actLog']) })).catch(error => ({ error: error.message })),
+          new Promise(resolve => { timer = setTimeout(() => resolve({ unavailable: 'Extension-page observation exceeded 2000 ms' }), 2000); })
+        ]);
+        await info.attach('failure-state', { body: JSON.stringify(state, null, 2), contentType: 'application/json' });
+      } finally { clearTimeout(timer); }
+    }
     await closeFixture();
   } finally {
     const resolved = path.resolve(scratch || '.');
     if (scratch && path.dirname(resolved) === path.resolve(tmpdir()) && path.basename(resolved).startsWith('syrin-next-browser-')) await rm(resolved, { recursive: true, force: true });
     const timingPath = info.outputPath('phase-timings.json');
-    await writeFile(timingPath, JSON.stringify({ phases, unexpectedRequests }, null, 2));
+    await writeFile(timingPath, JSON.stringify({ headless, phases, unexpectedRequests }, null, 2));
     await info.attach('phase-timings', { path: timingPath, contentType: 'application/json' });
   }
   expect(unexpectedRequests).toEqual([]);

@@ -8,6 +8,8 @@
     "test": "node --test --test-concurrency=1 tests/*.test.mjs",
     "test:browser": "playwright test",
     "package": "python scripts/package.py",
+    "package:test-kit": "python scripts/package-test-kit.py",
+    "test:live": "node scripts/live-watch.mjs",
     "test:package": "python scripts/verify-package.py"
   },
   "engines": {
