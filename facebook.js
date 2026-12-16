@@ -1,9 +1,48 @@
 (() => {
   'use strict';
   if (globalThis.SyrinFacebook) return;
-  const normalize = value => String(value || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
-  const visible = element => !!element && element.isConnected && element.getBoundingClientRect().width > 0 && element.getBoundingClientRect().height > 0;
+  const normalize = value => String(value || '').normalize('NFC').replace(/[\u2018\u2019\u02bc]/g, "'").replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+  const visible = element => {
+    if (!element?.isConnected) return false;
+    const rect = element.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    const style = getComputedStyle(element);
+    return style.display !== 'none' && style.visibility !== 'hidden' && parseFloat(style.opacity) !== 0;
+  };
   const identity = raw => SyrinNext.facebookProfile(raw);
+  const CONFIRM_LABELS = [/^(block|chặn|confirm|xác nhận)$/];
+  const PROFILE_OPTIONS_PRIMARY = [
+    /^xem thêm lựa chọn trong phần cài đặt trang cá nhân$/,
+    /^(?:see more options in )?profile settings$/,
+    /^(?:more profile options|actions for this (?:profile|page)|tùy chọn trang cá nhân|cài đặt trang cá nhân)$/
+  ];
+  const PROFILE_OPTIONS_FALLBACK = [/^(?:see options|more options|more|xem tùy chọn|xem thêm|lựa chọn khác)$/];
+  const BLOCK_EXCLUDE = /\b(?:messages?|calls?|stories|reels?|tin nhắn|cuộc gọi)\b/;
+  const PROOF_ROOTS = '[role="dialog"], [role="alert"], [role="status"]';
+  const PROOF_CHILDREN = 'span, p, h1, h2, div';
+
+  function visibleText(root) {
+    const parts = [];
+    const walk = node => {
+      if (node.nodeType === 3) {
+        if ((node.nodeValue || '').trim()) parts.push(node.nodeValue);
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      const tag = node.tagName;
+      if (tag === 'SVG' || tag === 'SCRIPT' || tag === 'STYLE') return;
+      if (node.hidden || node.getAttribute('aria-hidden') === 'true') return;
+      const cls = typeof node.className === 'string' ? node.className : '';
+      if (/(?:^|\s)(?:sr-only|visually-hidden|screen-reader)(?:\s|$)/i.test(cls)) return;
+      const style = getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0 || style.fontSize === '0px') return;
+      const rect = node.getBoundingClientRect();
+      if (rect.width <= 1 && rect.height <= 1 && (style.overflow === 'hidden' || style.position === 'absolute' || style.clip === 'rect(0px, 0px, 0px, 0px)')) return;
+      for (const child of node.childNodes) walk(child);
+    };
+    walk(root);
+    return parts.join(' ').replace(/\s+/g, ' ').replace(/\s*(?:verified account|tài khoản đã xác minh|đã xác minh)\s*$/i, '').trim();
+  }
 
   function target(context) {
     if (!context?.container || !context.id) return null;
@@ -11,11 +50,15 @@
     for (const anchor of context.container.querySelectorAll('a[href]')) {
       if (anchor.closest('[role="comment"], [data-ad-preview="message"], [data-testid*="caption"]')) continue;
       const id = identity(anchor.href);
-      const name = (anchor.textContent || anchor.getAttribute('aria-label') || '').trim();
-      if (id && name && visible(anchor)) candidates.set(id.key, { ...id, name, clipId: context.id });
+      if (!id || !visible(anchor)) continue;
+      const textName = visibleText(anchor);
+      const name = textName || (anchor.getAttribute('aria-label') || '').trim();
+      if (!name) continue;
+      const prev = candidates.get(id.key);
+      if (!prev || (!prev.fromText && !!textName)) candidates.set(id.key, { ...id, name, clipId: context.id, fromText: !!textName });
     }
     if (candidates.size !== 1) return null;
-    const result = [...candidates.values()][0];
+    const { fromText: _fromText, ...result } = [...candidates.values()][0];
     if (context.author && context.author.replace(/^fb:/, '').toLowerCase() !== result.key) return null;
     return result;
   }
@@ -37,46 +80,81 @@
     });
   }
 
-  function button(root, labels) {
-    return [...root.querySelectorAll('button, [role="button"], [role="menuitem"]')].find(element => visible(element) && labels.some(label => label.test(normalize(element.getAttribute('aria-label') || element.textContent))));
+  function button(root, labels, { exclude = null, excludeClosest = null } = {}) {
+    return [...root.querySelectorAll('button, [role="button"], [role="menuitem"]')].find(element => {
+      if (!visible(element) || (excludeClosest && element.closest(excludeClosest))) return false;
+      const label = normalize(element.getAttribute('aria-label') || element.textContent);
+      return labels.some(pattern => pattern.test(label)) && (!exclude || !exclude.test(label));
+    });
   }
 
-  function matchesTarget(root, author) {
+  function findProfileOptions() {
+    const scope = document.querySelector('main, [role="main"]') || document;
+    return button(scope, PROFILE_OPTIONS_PRIMARY) || button(scope, PROFILE_OPTIONS_FALLBACK, { excludeClosest: 'article, [role="article"]' });
+  }
+
+  function matchesTarget(root, author, profile = null) {
+    const keys = new Set([author?.key, profile?.key].filter(Boolean));
     const links = [...root.querySelectorAll('a[href]')].map(anchor => identity(anchor.href)).filter(Boolean);
-    if (links.length) return links.some(link => link.key === author.key);
+    if (links.length) return links.some(link => keys.has(link.key));
     const name = normalize(author.name);
     return [...root.querySelectorAll('span, h1, h2, h3, p, div')].some(element => {
-      if (element.childElementCount) return false;
+      if (element.childElementCount && !/^H[1-3]$/.test(element.tagName)) return false;
       const value = normalize(element.textContent).replace(/[?.!]+$/, '');
       return value === name || value === `chặn ${name}` || value === `block ${name}`;
     });
   }
 
+  function snapshotProofNodes() {
+    const previous = new Map();
+    for (const root of document.querySelectorAll(PROOF_ROOTS)) {
+      for (const element of [root, ...root.querySelectorAll(PROOF_CHILDREN)]) previous.set(element, normalize(element.textContent).replace(/[.!]+$/, ''));
+    }
+    return previous;
+  }
+
   function proof(author, previous) {
     const name = normalize(author.name);
-    const expected = [`bạn đã chặn ${name}`, `đã chặn ${name}`, `you blocked ${name}`, `you've blocked ${name}`, `you have blocked ${name}`];
-    for (const root of document.querySelectorAll('[role="dialog"], [role="alert"], [role="status"]')) {
+    const prefixes = [`bạn đã chặn ${name}`, `đã chặn ${name}`, `you blocked ${name}`, `you've blocked ${name}`, `you have blocked ${name}`];
+    const matchesPhrase = message => prefixes.some(prefix => message === prefix || message.startsWith(prefix + '.') || message.startsWith(prefix + '!') || message.startsWith(prefix + ' thành công')) || message === `${name} has been blocked` || message.startsWith(`${name} has been blocked.`);
+    for (const root of document.querySelectorAll(PROOF_ROOTS)) {
       if (!visible(root)) continue;
-      for (const element of [root, ...root.querySelectorAll('span, p, h1, h2, div')]) {
+      for (const element of [root, ...root.querySelectorAll(PROOF_CHILDREN)]) {
         const message = normalize(element.textContent).replace(/[.!]+$/, '');
-        if (expected.includes(message) && previous.get(element) !== message) return root;
+        if (matchesPhrase(message) && previous.get(element) !== message) return root;
       }
     }
     return null;
   }
 
-  function waitForApproval(dialog, confirmation, signal, submit) {
+  function waitForApproval(dialog, signal, submit) {
     return new Promise((resolve, reject) => {
       let observer, timer;
-      const cleanup = () => { observer?.disconnect(); clearTimeout(timer); signal.removeEventListener('abort', abort); confirmation.removeEventListener('click', approve, true); };
+      const cleanup = () => {
+        observer?.disconnect();
+        clearTimeout(timer);
+        signal.removeEventListener('abort', abort);
+        dialog.removeEventListener('click', onAction, true);
+        dialog.removeEventListener('keydown', onAction, true);
+      };
       const finish = error => { cleanup(); error ? reject(error) : resolve(); };
       const abort = () => finish(new Error('cancelled'));
-      const approve = event => {
+      const onAction = event => {
+        if (event.type === 'keydown') {
+          if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+          if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
+        }
+        const raw = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
+        const control = raw?.closest?.('button, [role="button"], [role="menuitem"]');
+        if (!control || !dialog.contains(control) || !visible(control)) return;
+        const label = normalize(control.getAttribute('aria-label') || control.textContent);
+        if (!CONFIRM_LABELS.some(pattern => pattern.test(label))) return;
         try { submit(); finish(); }
         catch (error) { event.preventDefault(); event.stopImmediatePropagation(); finish(error); }
       };
       if (signal.aborted) return abort();
-      confirmation.addEventListener('click', approve, true);
+      dialog.addEventListener('click', onAction, true);
+      dialog.addEventListener('keydown', onAction, true);
       signal.addEventListener('abort', abort, { once: true });
       observer = new MutationObserver(() => { if (!visible(dialog)) finish(new Error('cancelled')); });
       observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true });
@@ -97,21 +175,21 @@
     };
     try {
       assertCurrent();
-      const options = await waitFor(() => button(document, [/^xem thêm lựa chọn trong phần cài đặt trang cá nhân$/, /^(profile settings|more profile options)$/]), signal, 15000);
+      const options = await waitFor(findProfileOptions, signal, 15000);
       assertCurrent();
       const previousMenus = new Map([...document.querySelectorAll('[role="menu"]')].map(element => [element, visible(element)]));
       SyrinNext.click(options);
-      const menu = await waitFor(() => [...document.querySelectorAll('[role="menu"]')].find(element => visible(element) && !previousMenus.get(element)), signal);
+      const menu = await waitFor(() => [...document.querySelectorAll('[role="menu"]')].find(element => visible(element) && !previousMenus.get(element)), signal, 8000);
       assertCurrent();
-      const blockItem = button(menu, [/^(block|chặn)(?:\s|$)/]);
+      const blockItem = button(menu, [/^(block|chặn)(?:\s|$)/], { exclude: BLOCK_EXCLUDE });
       if (!blockItem) throw new Error('block-unavailable');
       SyrinNext.click(blockItem);
-      const dialog = await waitFor(() => [...document.querySelectorAll('[role="dialog"]')].find(element => visible(element) && matchesTarget(element, author)), signal, 15000);
+      const dialog = await waitFor(() => [...document.querySelectorAll('[role="dialog"]')].find(element => visible(element) && matchesTarget(element, author, profile)), signal, 15000);
       assertCurrent();
-      const confirmation = button(dialog, [/^(block|chặn|confirm|xác nhận)$/]);
+      const confirmation = button(dialog, CONFIRM_LABELS);
       if (!confirmation) throw new Error('confirmation-unavailable');
-      const previous = new Map([...document.querySelectorAll('[role="dialog"], [role="alert"], [role="status"], [role="dialog"] span, [role="dialog"] p, [role="dialog"] div')].map(element => [element, normalize(element.textContent).replace(/[.!]+$/, '')]));
-      await waitForApproval(dialog, confirmation, signal, () => { assertCurrent(); operation.submitted = true; });
+      const previous = snapshotProofNodes();
+      await waitForApproval(dialog, signal, () => { assertCurrent(); operation.submitted = true; });
       await waitFor(() => proof(author, previous), signal, 15000);
       if (viewer() !== account) throw new Error('target-changed');
       return { ok: true, submitted: true };
@@ -180,5 +258,6 @@
     if (message?.type === 'SN_FB_PROFILE_CANCEL') { respond(cancelProfile(message.operationId)); return false; }
     return false;
   });
-  if (identity(location.href)) chrome.runtime.sendMessage({ type: 'SN_FB_PROFILE_READY' }).catch(() => {});
+  // Top-level profile pages signal readiness so background.js can resolve owned native-block tabs.
+  if (window.top === window && identity(location.href)) chrome.runtime.sendMessage({ type: 'SN_FB_PROFILE_READY' }).catch(() => {});
 })();

@@ -3,12 +3,15 @@
   const urlValue = value => typeof value === 'string' ? value : value?.url_list?.[0] || value?.urlList?.[0] || '';
   const validUrl = value => typeof value === 'string' && value.startsWith('https:') ? value : '';
 
+  const matchesId = (candidate, id) => candidate === id || (typeof candidate === 'number' && String(candidate) === id);
+
   function objectSource(object, site) {
     if (site === 'facebook') {
       const delivery = object.videoDeliveryLegacyFields || object;
       const legacy = validUrl(delivery.browser_native_hd_url || delivery.browser_native_sd_url || delivery.playable_url_quality_hd || delivery.playable_url);
       if (legacy) return legacy;
-      const progressive = Array.isArray(object.progressive_urls) ? object.progressive_urls.filter(item => !item?.failure_reason && validUrl(item?.progressive_url)) : [];
+      const list = object.progressive_urls || object.videoDeliveryResponseResult?.progressive_urls || object.videoDeliveryResponseFragment?.videoDeliveryResponseResult?.progressive_urls;
+      const progressive = Array.isArray(list) ? list.filter(item => !item?.failure_reason && validUrl(item?.progressive_url)) : [];
       return validUrl((progressive.find(item => item.metadata?.quality === 'HD') || progressive[0])?.progressive_url);
     }
     if (site === 'tiktok') return validUrl(urlValue(object.video?.downloadAddr || object.video?.playAddr || object.downloadAddr || object.playAddr));
@@ -17,10 +20,10 @@
 
   function associatedSource(value, id, site, key = '', depth = 0) {
     if (!value || typeof value !== 'object' || depth > 80) return '';
-    const objectId = value.id ?? value.video_id ?? value.aweme_id;
-    const matches = objectId == null ? key === id : objectId === id || (typeof objectId === 'number' && String(objectId) === id);
+    const ids = [value.id, value.video_id, value.aweme_id].filter(item => item != null);
+    const matches = ids.length ? ids.some(candidate => matchesId(candidate, id)) : key === id;
     if (!Array.isArray(value) && matches) {
-      const result = objectSource(value, site) || (String(value.video?.id || '') === id ? objectSource(value.video, site) : '');
+      const result = objectSource(value, site) || (matchesId(value.video?.id, id) || matchesId(value.video?.video_id, id) ? objectSource(value.video, site) : '');
       if (result) return result;
     }
     for (const [childKey, child] of Object.entries(value)) {
@@ -83,10 +86,18 @@
 
   function create({ context, filename, notify, completed = () => {} }) {
     const terminal = new Set();
+    const finishTerminal = (id, state, job) => {
+      if (!['complete', 'failed', 'cancelled'].includes(state) || terminal.has(id)) return false;
+      terminal.add(id);
+      if (terminal.size > 100) terminal.delete(terminal.values().next().value);
+      if (state === 'complete') completed(job.clipId);
+      notify(state, job);
+      return true;
+    };
     async function download(item = null) {
       const current = item || context();
       if (!current) { notify('no-video'); return { ok: false, error: 'no-video' }; }
-      const resolved = item ? { url: item.url } : source(current, true);
+      const resolved = item ? (validUrl(item.url) ? { url: item.url } : null) : source(current, true);
       if (!resolved?.url) { notify('source-unverified'); return { ok: false, error: 'source-unverified' }; }
       const job = Object.freeze({
         clipId: current.id || current.key || current.page || '',
@@ -103,17 +114,19 @@
         notify(result?.error === 'permission-required' ? 'permission-required' : 'failed', job);
         return { ok: false, error: result?.error || 'start-failed' };
       }
-      notify('started', { ...job, id: result.id });
+      const nextJob = { ...job, id: result.id };
+      if (['complete', 'failed', 'cancelled'].includes(result.state)) {
+        finishTerminal(result.id, result.state, { ...nextJob, state: result.state });
+        return { ok: true, id: result.id, state: result.state };
+      }
+      if (!terminal.has(result.id)) notify('started', nextJob);
       return { ok: true, id: result.id, state: 'in-progress' };
     }
-    chrome.runtime.onMessage.addListener(message => {
+    chrome.runtime.onMessage.addListener((message, sender) => {
+      if (sender?.id && sender.id !== chrome.runtime.id) return false;
       if (message?.type !== 'SN_DOWNLOAD_STATUS' || !message.job) return false;
       const job = message.job;
-      if (!['complete', 'failed', 'cancelled'].includes(job.state) || terminal.has(job.id)) return false;
-      terminal.add(job.id);
-      if (terminal.size > 100) terminal.delete(terminal.values().next().value);
-      if (job.state === 'complete') completed(job.clipId);
-      notify(job.state, job);
+      finishTerminal(job.id, job.state, job);
       return false;
     });
     return { download, source };
