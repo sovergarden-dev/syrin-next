@@ -1,0 +1,47 @@
+name: Bug report / Báo lỗi
+description: Report a reproducible Syrin Next problem / Mô tả lỗi có thể tái hiện
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: "Please omit account identifiers, cookies, private author links and full backup files. / Không gửi mã tài khoản, cookie, link riêng tư hoặc file sao lưu đầy đủ."
+  - type: input
+    id: version
+    attributes:
+      label: Syrin Next version / Phiên bản
+      description: Copy the version shown in Settings / Lấy phiên bản trong Cài đặt
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and operating system / Trình duyệt và hệ điều hành
+      placeholder: Chrome version, Windows version
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform / Nền tảng
+      options:
+        - Facebook Reels
+        - TikTok (experimental / thử nghiệm)
+        - YouTube Shorts (experimental / thử nghiệm)
+        - Instagram (experimental / thử nghiệm)
+        - X (experimental / thử nghiệm)
+        - Extension settings / Cài đặt tiện ích
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps and observed behavior / Các bước và kết quả thực tế
+      description: Describe the expected result too / Ghi thêm kết quả bạn mong đợi
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Reviewed diagnostics / Chẩn đoán đã xem lại
+      description: Use Copy diagnostics in Syrin Next, then review before pasting / Dùng Sao chép chẩn đoán, xem lại rồi dán
+      render: json

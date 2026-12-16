@@ -1,40 +1,37 @@
-# Quyền riêng tư của Syrin Next (Auto Next)
+# Syrin Next privacy
 
-Cập nhật ngày 20/11/2026 cho [bản 3.20.0](https://github.com/sovergarden-dev/syrin-next/releases/tag/v3.20.0).
+Updated 2026-12-16 · Syrin Next 4.0.0. No Chrome Web Store listing is published yet.
 
-Syrin Next, do `sovergarden-dev` phát triển, dùng trạng thái phát video để chuyển clip và áp dụng các bộ lọc bạn chọn trên Facebook Reels, Instagram Reels, TikTok, YouTube Shorts và X. Danh sách chi tiết và nhật ký nằm trong profile trình duyệt. Một phần dữ liệu có thể được đồng bộ sang thiết bị khác theo cài đặt Chrome hoặc Edge của bạn.
+Syrin Next has no developer-operated backend, analytics service, advertising service or remote executable code. It processes the supported page in your browser to identify its active video, author and navigation controls. A Facebook block is an action on Facebook and is performed only after the target-specific confirmation.
 
-## Trình duyệt lưu những gì?
+## Stored data
 
-| Nơi xử lý | Dữ liệu và mục đích |
-| --- | --- |
-| Bộ nhớ tạm | Khi tab được kích hoạt hoặc cập nhật, tiện ích có thể đọc URL và giữ trạng thái theo tab để nhận diện trang hỗ trợ. Trạng thái này được giải phóng khi đóng tab hoặc khi tiến trình nền kết thúc. Trên các trang hỗ trợ, tiện ích đọc trạng thái phát, tiêu đề, tác giả và liên kết tới video. Danh sách chờ tải trong trang có thể chứa URL nguồn video, URL trang, tiêu đề, tác giả và thời điểm. Chế độ hình trong hình hiển thị video đang phát trong một cửa sổ nổi trên thiết bị. |
-| Lịch sử và nhật ký trên thiết bị (`storage.local`) | Tiện ích giữ tối đa 5.000 mã clip đã xem và 50 sự kiện gần nhất. Một mã clip có thể được ghi sau khoảng ba giây, kể cả khi tùy chọn **Bỏ qua clip đã xem** đang tắt. Nhật ký có thời gian, nền tảng và mô tả thao tác, đôi khi có tên tệp tải. |
-| Mục đã lưu trên thiết bị (`storage.local`) | Tối đa 1.000 mục yêu thích có thể gồm mã, URL, tiêu đề, nền tảng, thời điểm, ghi chú và thư mục. Tiện ích còn lưu hàng đợi phát, danh sách tác giả và từ khóa bị lọc, tối đa 500 mã hoặc URL kèm thời điểm tải để tránh tải trùng, âm lượng và vị trí bảng điều khiển. |
-| Qua vùng đồng bộ của trình duyệt (`storage.sync`) | Gồm các tùy chọn phát, mẫu tên tệp tải, URL nguồn danh sách chặn nếu đã cấu hình, tối đa 400 mã yêu thích, 300 khóa tác giả bị lọc và 100 từ khóa. Mã yêu thích có thể là URL trang khi thiếu mã clip. Khóa tác giả có thể chứa tên tài khoản. Nếu bật đồng bộ dữ liệu tiện ích, dịch vụ đồng bộ của trình duyệt có thể chuyển các giá trị này giữa những thiết bị dùng cùng tài khoản. |
+- Chrome Sync stores settings and compact favorite IDs, skip-list author keys and keywords. Google handles synchronization under your Chrome account settings. Full favorite details remain local. Sync failures are shown in Settings and do not delete the local collection.
+- Sync retains deletion markers and their item identifiers, together with an extension-generated random device identifier and revision counters, to prevent older copies from restoring removed items. The developer does not receive these records. Removing an item from a list therefore does not immediately erase its synchronization marker.
+- Local extension storage holds favorites (links, titles, optional notes and folders), skip lists, toolbar/PiP preferences, an optional viewing history, downloaded clip identifiers for duplicate-download prevention (`dlDone`), download status and recent diagnostic events.
+- New viewing-history entries are recorded only while “Remember and skip watched clips” is enabled. Clearing viewing history in Settings clears both watched clip IDs and downloaded clip identifiers (`dlDone`).
+- Verified Facebook block history records the target profile, display name, time and, when available, the current Facebook account identifier extracted from `c_user`. Full cookie strings, passwords and authentication tokens are not persisted or sent to a developer server. Block history is local and is not included in Chrome Sync or diagnostic exports.
+- Link collection for bulk downloads is off by default and exists only in the viewing tab when enabled. Disabling collection stops adding links.
+- The exported diagnostic report omits viewing URLs, authors, titles, account identifiers and free-form log messages. A library JSON export intentionally contains the saved library data you selected for export.
+- New diagnostic records use fixed reason codes, the platform and a small allowlist of playback/settings states. Concurrent writes are serialized and retain at most 50 records. Reports sanitize older records too; they do not include arbitrary error text or automatically leave the browser.
+- A full backup intentionally contains settings, collections, toolbar/PiP/audio preferences, watched IDs and block-history records, including their account identifiers. It excludes credentials, running playback sessions, download jobs, downloaded clip markers (`dlDone`), diagnostic logs and internal sync/device state. Backup import is restricted to the private extension page and never executes Facebook account actions. Imported history is stored separately and labeled as imported, not newly verified.
 
-## Khi nào dữ liệu ra ngoài thiết bị?
+## Permissions and network requests
 
-- **Phát và tải video.** Khi bạn mở hoặc tải một clip, trình duyệt liên hệ với nền tảng hoặc máy chủ phân phối video của nền tảng đó. Yêu cầu tải có thể kèm cookie phiên mà trình duyệt cho phép gửi tới nguồn media. Tệp được lưu trong thư mục tải xuống theo cấu hình trình duyệt. Tên tệp có thể chứa tiêu đề hoặc tên tác giả theo mẫu bạn chọn.
-- **Thao tác tài khoản.** Chặn hoặc bỏ chặn trên Facebook và đánh dấu *Không quan tâm* trên Instagram sử dụng phiên đăng nhập của bạn trên chính nền tảng đó. Những lựa chọn này có hiệu lực đối với tài khoản. Khi mở mục danh sách chặn Facebook lúc bộ nhớ đệm còn trống, hoặc khi bấm **Đồng bộ FB**, tiện ích mở trang cài đặt Facebook trong một tab nền, đọc tên hiển thị, dòng mô tả và URL ảnh đại diện nếu có, rồi lưu bản sao trên thiết bị.
-- **Danh sách chặn từ URL.** Nếu bạn nhập một URL, tiện ích gửi yêu cầu tải danh sách JSON đến máy chủ của URL đó. Máy chủ có thể thấy địa chỉ IP và đường dẫn được yêu cầu, kể cả tham số có trong URL. Tiện ích gộp tác giả và từ khóa nhận được vào bộ lọc. Bạn có thể làm mới thủ công. Khi mở trang hỗ trợ, tiện ích cũng kiểm tra lại nếu đã hơn 24 giờ kể từ lần kiểm tra trước.
-- **Sao chép và chia sẻ.** Lệnh sao chép liên kết đưa URL clip vào clipboard. Nút **Sao chép** trong **Nhật ký hoạt động** đưa vào clipboard nhật ký, phiên bản tiện ích, thời điểm, thông tin trình duyệt và URL đầy đủ của tab đang mở, kể cả tab ngoài năm nền tảng trên. Bạn quyết định có gửi nội dung này cho nhà phát triển khi liên hệ hỗ trợ hay không. Hãy kiểm tra URL, tên tài khoản và tên tệp trước khi chia sẻ.
-- **Nhập và xuất JSON.** Lệnh xuất lưu danh sách yêu thích hoặc bộ lọc thành tệp trên thiết bị. Lệnh nhập đọc tệp bạn chọn, gộp các mục vào danh sách và cập nhật phần dữ liệu thuộc vùng đồng bộ như mô tả ở trên.
+Facebook access, extension storage and script injection support the core experience. Other supported platforms request their specific site access when enabled. Download permission is optional and is requested in Settings. Remote URL subscriptions are retired: the extension makes no subscription fetches, and obsolete host grants are removed during installation/startup. Previously imported lists are retained. An old URL setting may remain stored but is not used to make requests.
 
-## Vì sao tiện ích cần các quyền này?
+Downloads are sent to the verified media URL through Chrome's download manager. Chrome may attach cookies applicable to that destination. Download completion means Chrome completed the transfer; Syrin Next does not claim to independently verify every media frame or audio track.
 
-| Quyền | Công dụng |
-| --- | --- |
-| `storage` | Lưu tùy chọn, mục yêu thích, bộ lọc và nhật ký trong các vùng cục bộ hoặc đồng bộ nêu trên. |
-| `tabs` | Đọc URL để nhận diện tab đang xem, cập nhật trạng thái trên biểu tượng, chuyển lệnh từ popup đến tab, và mở rồi đóng tab cài đặt Facebook cho chức năng quản lý chặn. |
-| `scripting` | Chạy mã đi kèm tiện ích trên trang hỗ trợ để điều khiển phát video, phát nền và thực hiện thao tác chặn mà bạn đã chọn. |
-| `downloads` | Giao việc tải video đã chọn cho trình quản lý tải xuống của trình duyệt, với URL media và tên tệp. |
-| Quyền truy cập trang | Manifest khai báo các máy chủ HTTPS của Facebook, Instagram, TikTok, YouTube và X/Twitter để nhận diện trình phát, đọc nội dung clip và tương tác với các điều khiển trên trang. [Danh sách tên miền trong manifest](https://github.com/sovergarden-dev/syrin-next/blob/v3.20.0/manifest.json) |
+## Retention and control
 
-## Cách quản lý và xóa dữ liệu
+New library additions are limited to 1,000 favorites, 500 skipped authors and 100 keywords. Existing data beyond these limits after an upgrade or merge is retained locally. The extension keeps up to 5,000 watched IDs, 500 downloaded clip IDs (`dlDone`), 200 verified block records, 2,000 imported block records, 50 download records and 50 recent activity events. Settings exposes library export/import, removal of saved items, viewing-history clearing (including downloaded clip markers) and log clearing. Browser-managed downloads remain in your download folder until you remove them.
 
-- Trong popup, chọn **Xoá lịch sử đã xem** để xóa danh sách mã clip trên thiết bị. Chọn **Xoá** bên cạnh **Nhật ký hoạt động** để xóa nhật ký.
-- Trong bảng điều khiển trên video, bạn có thể bỏ từng mục yêu thích, xóa danh sách yêu thích hoặc xóa bộ lọc tác giả và từ khóa. Để ngừng lấy danh sách từ xa, mở **Đồng bộ danh sách chặn từ xa (URL)**, để trống URL và xác nhận. Các mục đã nhập trước đó có thể xóa trong bộ lọc. Bạn quản lý đồng bộ giữa các thiết bị trong cài đặt của trình duyệt.
-- Bạn có thể giới hạn các trang được phép chạy tiện ích trong cài đặt tiện ích của trình duyệt. Gỡ tiện ích sẽ xóa kho cục bộ của tiện ích trong profile đó. Các tệp video và JSON đã lưu được quản lý trong thư mục tải xuống. Bạn quản lý các tài khoản đã chặn trong cài đặt của Facebook.
+The upgrade from Auto Next stores a local recovery copy of the previous collections when legacy data exists. It is not uploaded. Removing the extension removes its local extension storage. To preserve data, export it before uninstalling or changing an unpacked extension's identity. To remove synchronized information as well, use Chrome's synchronization controls.
 
-Câu hỏi về quyền riêng tư có thể gửi tới `sovergarden-dev` qua trang hỗ trợ công khai của dự án. [GitHub Issues](https://github.com/sovergarden-dev/syrin-next/issues)
+Before applying a full backup, the extension keeps one local pre-restore copy and a pending restore record until the operation finishes or is cancelled. A later restore replaces the pre-restore copy. Imported history and recovery copies remain in local extension storage until explicitly deleted in Settings, overwritten where applicable or the extension is removed. Files you export remain under your control. Keep full backups private and do not attach them to public support reports.
+
+Settings also lets you export and delete imported block history, the pre-restore copy or the pre-upgrade copy separately. Deletion requires confirmation and cannot remove recovery data during an incomplete restore. If the selected group changes after preview, confirmation must be repeated. Deleting local history does not unblock anyone on Facebook. Deleting one group does not erase copies in other retained backups or files you already exported.
+
+## Support
+
+Report issues at https://github.com/sovergarden-dev/syrin-next/issues. Review any diagnostic attachment before posting it publicly. This document and the store disclosure must be rechecked before public distribution if data handling changes.

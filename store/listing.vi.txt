@@ -1,0 +1,17 @@
+Syrin Next
+
+Tự lướt Facebook Reels, bỏ qua Reel được tài trợ và chủ động chặn tác giả trên Facebook.
+
+Syrin Next giúp bạn xem Facebook Reels với các điều khiển ngay trên video:
+
+• Tự chuyển khi clip kết thúc. Tự lướt và bỏ qua Reel được tài trợ có công tắc riêng.
+• Giữ clip khi bạn đang gõ, đang lặp clip hoặc đang xử lý chặn tác giả.
+• Mở hồ sơ tác giả để xác nhận chặn bằng hộp thoại gốc của Facebook. Bỏ qua tác giả là bộ lọc riêng, không thay đổi danh sách chặn tài khoản.
+• Mở PiP bằng nút Phát nổi, tiếp tục phát khi đổi tab và tải clip khi tìm được nguồn phù hợp.
+• Lưu yêu thích và ghi chú. Xuất bản sao cục bộ, xem trước khi khôi phục và giữ bản trước khôi phục.
+
+Facebook Reels trên Chrome máy tính là trải nghiệm ưu tiên. Các nền tảng khác là tùy chọn thử nghiệm. Nhận diện Reel tài trợ, PiP và tải video phụ thuộc giao diện trang, khả năng trình duyệt và nguồn video; tiện ích không cam kết bỏ mọi quảng cáo hay tải mọi định dạng.
+
+Syrin Next không có máy chủ riêng hoặc hệ thống phân tích hành vi. Quyền tải video và quyền cho nền tảng khác được xin khi cần. Dữ liệu cục bộ, Chrome Sync và file sao lưu được mô tả trong chính sách quyền riêng tư.
+
+Giao diện có tiếng Việt và tiếng Anh. Mở Hướng dẫn trong tiện ích để bắt đầu hoặc gửi báo lỗi sau khi xem lại bản chẩn đoán đã ẩn thông tin riêng tư.

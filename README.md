@@ -1,47 +1,86 @@
-# Syrin Next (Auto Next)
+# Syrin Next
 
-Manifest V3 browser extension for Chrome and Chromium browsers that automatically advances to the next short video when a clip ends on **Facebook Reels**, **Instagram Reels**, **TikTok**, **YouTube Shorts**, and **X (Twitter) Videos**.
+[Tiếng Việt](README.vi.md) · [Privacy](PRIVACY.md) · [Changelog](CHANGELOG.md) · [Quick Start](help.html#en) · [MIT License](LICENSE)
 
-[Tiếng Việt](README.vi.md) · [Latest Stable Release (v3.20.0)](https://github.com/sovergarden-dev/syrin-next/releases/tag/v3.20.0) · [Installation](#installation) · [Privacy & Permissions](PRIVACY.md) · [Changelog](CHANGELOG.md) · [MIT License](LICENSE)
+Facebook-first Chrome extension for continuous Facebook Reels playback, scoped sponsored-Reel skipping and target-confirmed native author blocking, with optional Picture-in-Picture, background playback, exact-source downloads and local library tools.
 
-<img src=".github/assets/popup-v3.20.0.png" width="328" alt="Top section of the Syrin Next v3.20.0 popup showing per-platform auto-advance toggles.">
+**Syrin Next 4.0.0** (rebuilt from the Auto Next 3.20.0 baseline). Live Facebook testing covers native blocking, Document PiP, background playback, video downloads and a 60-minute soak (`3,607s`, `5,433 ms` max in-phase sample gap, 4 slow-network buffering recoveries) with measured limits recorded in [syrin-next-verification.md](docs/research/syrin-next-verification.md). On 2026-12-16 the owner dropped the 3-5 tester gate to prepare the official `4.0.0` Store-ready package; live sponsored-Reel skipping (`NOT_VERIFIED`), physical speaker output, alternate layouts/platforms and deferred Google Sync remain tracked in [beta-verification.md](docs/plan/beta-verification.md). Repository: [sovergarden-dev/syrin-next](https://github.com/sovergarden-dev/syrin-next).
+
+## Installation and Usage
+
+1. Extract `SyrinNext_4.0.0.zip` (or load the source checkout) into a dedicated folder. If migrating from an earlier unpacked build or development beta, follow [the installation and data-transfer guide](docs/ref/beta-install.md#english) first.
+2. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select the folder directly containing `manifest.json`.
+3. Open Facebook Reels. The on-video toolbar provides auto-next, next clip, Picture-in-Picture, native Facebook blocking and a tools menu.
+4. Open the popup to toggle playback or pause auto-next for 15 minutes. Open **Settings & library** for detailed options, optional platform permissions, backup/restore tools and download status.
+
+The interface automatically follows English or Vietnamese browser settings and can be switched in Settings. Facebook Reels is the primary experience; TikTok, YouTube Shorts, Instagram and X are experimental opt-in adapters that request host access only when enabled.
+
+After updating the extension source, click **Reload** on Syrin Next in `chrome://extensions`, then reload open Facebook tabs.
 
 ## Key Features
 
-- **Hands-free auto-advance** across Facebook Reels, Instagram Reels, TikTok, YouTube Shorts, and X Videos, with per-platform toggles in the popup.
-- **Anti-stall watchdog** that detects buffering loops or frozen clips (>10s) and triggers multi-stage fallback navigation (Next button -> arrow key -> scroll -> simulated swipe, up to 8 verified retries).
-- **Seamless pre-scroll (-0.5s)** and automatic video loop disabling so playback end events fire reliably, including when the tab is in the background (keep the window visible or use Picture-in-Picture; Chrome pauses videos in fully minimized windows).
-- **Author & keyword filtering** with centralized blocklist management, batch checkbox unblock, JSON import/export, and optional remote JSON blocklist subscription via URL.
-- **Native Facebook account actions & clip tools**, including hard-blocking accounts from Reels, saving favorites, and downloading selected clips through the browser download manager.
-- **Multilingual UI button detection** (Vietnamese, English, French, Spanish, German, Japanese, Korean).
+- Auto-advance when a clip finishes, with navigation verification, duplicate-advance guards and pending-strategy cancellation when disabled.
+- Independent switches for end-of-clip auto-next and sponsored-Reel skipping. Disabling the extension or pausing for 15 minutes suspends both; ad-only mode shows a dedicated status badge.
+- Defaults to watching the full clip; early/late end-offset tuning is available under Advanced settings.
+- Stalled or buffering playback shows a waiting status rather than skipping after 10 seconds; manual Next remains available.
+- Scoped sponsored-label detection inside the active Reel container; holds the clip while typing, repeating or handling an account action.
+- Native Facebook blocking opens the selected author's profile in an owned tab and brings up Facebook's own confirmation dialog. Block history records an entry only after Facebook reports confirmation; uncertain outcomes are surfaced honestly.
+- “Skip this author” is a local Syrin Next filter and does not modify your Facebook block list. Manage or undo Facebook blocks in Facebook's own settings.
+- Document PiP follows replacement clips, including in lite mode, and only opens manually via the PiP control (never automatically on tab switches). Background playback can be enabled separately and restores cleanly when disabled.
+- Exact-source video downloads resolve clip-bound progressive delivery URLs when present on the page (including Facebook HD entries). Download permission is optional; completion reflects Chrome's transfer status.
+- Favorites and notes live on the private extension page; folders, playlists, advanced filters and bulk link collection remain optional and off by default.
+- Block history, Library, Advanced settings, Experimental platforms and Data & diagnostics are collapsed by default. Remote URL blocklist subscriptions are retired while previously imported lists remain manageable via JSON.
+- Versioned local full backups include settings, library, playback/HUD preferences, watched IDs and block history with import preview, retained pre-restore copies and resumable or cancellable interrupted restores.
 
-## Installation
+Transfer completion does not claim independent frame-by-frame or audio verification. PiP and background playback depend on browser capabilities and policies. Facebook applies a block only to the selected profile, not to other profiles owned by the same person.
 
-Unpacked installation for Chrome, Edge, and Chromium browsers:
+## Upgrading and Data
 
-1. Download `AutoNext_v<version>.zip` from [GitHub Releases](https://github.com/sovergarden-dev/syrin-next/releases), or download the `main` branch ZIP via **Code -> Download ZIP**.
-2. Extract the ZIP into a dedicated folder.
-3. Open `chrome://extensions` (or `edge://extensions`) and enable **Developer mode**.
-4. Click **Load unpacked** and select the folder that directly contains `manifest.json`, `background.js`, `content.js`, `features.js`, and `popup.html`.
-5. Open Facebook Reels, Instagram Reels, TikTok, YouTube Shorts, or X — the extension icon displays the **ON** badge.
+For an existing unpacked installation, **replace files inside the same folder and click Reload** to preserve its extension identity. Changing folders or reinstalling can assign a new ID; export a full backup first.
 
-To update, extract the new release into the same folder, click **Reload** on the extension card, and refresh open video tabs.
+The official `SyrinNext_4.0.0.zip` release package is unkeyed so Chrome Web Store can assign its Store identity on upload; only development builds inject a separate pinned unpacked beta key. See [beta-install.md](docs/ref/beta-install.md#english) to preserve existing settings, library data and history across installations.
 
-## Unreleased Changes on `main`
+Syrin Next retains a local pre-upgrade recovery copy and merges offline collection edits per item using logical revisions and deletion markers. Only complete snapshots are applied; if Chrome Sync capacity is exceeded or a write fails, local data stays intact and Settings reports local-only status. Saving to Chrome Sync does not prove delivery to another device.
 
-- Hardened Facebook account unblock target matching ([PR #2](https://github.com/sovergarden-dev/syrin-next/pull/2)): requires exact normalized display-name matching inside `[role="listitem"]` rows and aborts safely on ambiguous or duplicate matches instead of clicking a partial match. Live Facebook verification for the next tagged release is tracked separately.
+Read [PRIVACY.md](PRIVACY.md). Diagnostic exports omit viewing URLs, authors, titles, account IDs and free-form messages by default. See [Quick Start](help.html#en) for controls, `Alt + Shift` shortcuts, filename placeholders and support instructions.
 
-## Privacy & Verification
+## Development and Verification
 
-See [PRIVACY.md](PRIVACY.md) for the full breakdown of local vs. synced storage and why each Manifest V3 permission (`storage`, `tabs`, `scripting`, `downloads`) is used. No remote executable code is loaded.
-
-To run the automated unit tests (Node.js 20.19+):
+Requires Node.js 22.13+ and Python 3.11+.
 
 ```sh
-npm ci --ignore-scripts
+npm ci
+npx playwright install chromium
+npm run check
 npm test
+npm run test:browser
+npm run package
+npm run test:package
+npm run package:test-kit
 ```
+
+`check` validates ES2023 syntax for runtime and tooling scripts, `manifest.json`, `_locales`, `ui.js` i18n keys and local HTML links (including `#` fragments). Unit tests exercise runtime modules in isolated DOMs. Browser tests load the extension into isolated Chromium profiles with network-blocked Facebook fixtures and verify UI, native blocking, background playback and Document PiP without using a live Facebook account.
+
+Packages in `dist/` are deterministic (fixed timestamps, LF-normalized) and include only runtime files and root user documentation (`README.md`, `README.vi.md`, `PRIVACY.md`, `LICENSE`, `help.html`, `privacy.html`), excluding internal `docs/*` records, dev dependencies and browser profiles.
+
+Measure core navigation overhead on the Chromium fixture against the baseline commit (`c080527` required in local history):
+
+```sh
+node scripts/measure.mjs
+```
+
+## Documentation
+
+- [Product scope](docs/biz/product.md)
+- [Runtime and persistence](docs/arch/runtime.md)
+- [Active verification plan](docs/plan/beta-verification.md)
+- [Completed implementation and acceptance](docs/plan/done/syrin-next.md)
+- [Verification record](docs/research/syrin-next-verification.md)
+- [Beta installation and data transfer](docs/ref/beta-install.md#english)
+- [Tester guide (EN)](docs/ref/beta-test.en.md) · [Feedback form](docs/ref/beta-feedback.md)
+- [Changelog](CHANGELOG.md)
+- [Legacy Auto Next 3.20.0 archive](https://github.com/sovergarden-dev/syrin-next/blob/c0805277e57e22fc18ecb663e2da49696030a36e/README.md)
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+Licensed under the [MIT License](LICENSE).
