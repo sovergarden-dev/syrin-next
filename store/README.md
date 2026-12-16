@@ -1,16 +1,16 @@
 # Chrome Web Store submission draft
 
-Prepared 2026-11-14 for owner review. No Store item exists and no upload, publication or push is authorized by this preparation. The product scope is [Facebook-first viewing](../docs/biz/product.md).
+Updated 2026-12-16 (originally prepared 2026-11-14) for owner review. No Store item exists and no upload, publication or push is authorized by this preparation. The product scope is [Facebook-first viewing](../docs/biz/product.md).
 
 ## Copy and assets
 
 - [Vietnamese listing](listing.vi.txt) and [English listing](listing.en.txt): the first line is the name, the next paragraph is the short description, and the remaining paragraphs are the detailed description.
 - Use the existing [128-pixel icon](../icons/icon128.png).
-- `screenshots/settings.vi.png`, `screenshots/settings.en.png`, `screenshots/restore.vi.png`, `screenshots/restore.en.png`: intended 1280 × 800 captures of the actual extension UI. Restore previews use synthetic sample records, not an account or a real block result. Capture verification is recorded in the local artifacts receipt.
+- `screenshots/hud.vi.png`, `screenshots/hud.en.png`, `screenshots/popup.vi.png`, `screenshots/popup.en.png`, `screenshots/settings.vi.png`, `screenshots/settings.en.png`, `screenshots/restore.vi.png`, `screenshots/restore.en.png`: intended 1280 × 800 captures of the actual extension UI (HUD on a synthetic offline Reel fixture, centered popup, settings and restore preview with synthetic sample records, never a live account or real block result). Capture verification is recorded in `artifacts/store-capture.json`.
 - [Privacy text](../PRIVACY.md) and the installed [privacy page](../privacy.html) must remain consistent with the Dashboard disclosures.
 - [Support](https://github.com/sovergarden-dev/syrin-next/issues) exists on the public repository. The new local issue template will become available after an authorized push; no report has been posted.
 
-Recreate the screenshots with `node scripts/capture-store.mjs` from the repository root. This uses an isolated, network-blocked Chromium profile, captures the actual UI and removes its own profile. `SYRIN_EXTENSION_PATH` can select an extracted package. Recapture after the release version or visible UI changes; these are development-build drafts.
+Recreate the screenshots with `node scripts/capture-store.mjs` from the repository root (set `SYRIN_HEADED=1` if headed mode is needed on Windows). This uses an isolated, network-blocked Chromium profile, captures the actual UI and removes its own profile. `SYRIN_EXTENSION_PATH` can select an extracted package. Recapture after the release version or visible UI changes; current captures are development-build drafts.
 
 Google requires a narrowly defined single purpose and a minimally distracting interface. Its listing guide requires an icon and at least one screenshot. These drafts describe viewing controls for Facebook Reels and retain the distinction between native blocking and local filtering. References checked 2026-11-14: [quality guidelines](https://developer.chrome.com/docs/webstore/program-policies/quality-guidelines), [listing requirements](https://developer.chrome.com/docs/webstore/cws-dashboard-listing).
 
@@ -37,7 +37,7 @@ Select the Dashboard's current data categories based on this worksheet and the a
 
 The manifest's minimum is Chrome 116, matching the [Document PiP API floor](https://developer.chrome.com/docs/web-platform/document-picture-in-picture), checked 2026-11-14; it is not a runtime test receipt for Chrome 116. The observed installed browser is Google Chrome 152.0.7977.76 on Windows. Automated tests use the installed Playwright Chromium build. Only measured versions and cases may be described as tested.
 
-The current ZIP has a separate unpacked beta key and a development label. A separately authorized draft upload creates the Store item; Google's [identity procedure](https://developer.chrome.com/docs/extensions/reference/manifest/key), checked 2026-11-14, then exposes its public key in the Package tab without publishing. Prepare that upload without the unpacked beta key, record the resulting Store ID, and verify the matching development build before publication. Choose the release version under the existing release process and follow [data transfer](../docs/ref/beta-install.md). The unpacked beta ID is not a reserved Store item. No private signing key belongs in this folder.
+The current ZIP is deterministic, LF-normalized and contains only runtime files and root user docs (`README.md`, `PRIVACY.md`, `LICENSE`, `help.html`, `privacy.html`), excluding internal `docs/*` and `store/*`. For development builds it injects a separate unpacked beta key and a development label. A separately authorized draft upload creates the Store item; Google's [identity procedure](https://developer.chrome.com/docs/extensions/reference/manifest/key), checked 2026-11-14, then exposes its public key in the Package tab without publishing. Prepare that upload without the unpacked beta key, record the resulting Store ID, and verify the matching development build before publication. Choose the release version under the existing release process and follow [data transfer](../docs/ref/beta-install.md). The unpacked beta ID is not a reserved Store item. No private signing key belongs in this folder.
 
 The proposed public privacy URL is the repository's rendered `PRIVACY.md` on the release branch after an authorized push. The local privacy document and new issue template are not yet published; verify their public URLs before submission.
 

@@ -3,7 +3,7 @@ let libraryView;
 let dataGeneration = 0;
 let restoreDraft = null, restorePreview = null, restoreGeneration = 0, restoreBusy = false;
 let cleanupGeneration = 0, cleanupBusy = false;
-const t = key => SyrinUI.text(config, key);
+const t = (key, values) => SyrinUI.text(config, key, values);
 const groups = {
   viewing: ['enabled', 'autoNext', 'adSkip', 'backgroundPlay'],
   playback: ['hud', 'shortcuts', 'holdFast', 'showSkipBadge', 'liteMode', 'endOffset'],
@@ -12,13 +12,14 @@ const groups = {
   advanced: ['skipSeen', 'durFilter', 'durMin', 'durMax', 'introSkip', 'copyrightMutedSkip', 'debug']
 };
 const ranges = SyrinNext.settingRanges;
-const hints = { liteMode: 'liteHint', endOffset: 'endHint', collectDownloads: 'collectHint', advancedLibrary: 'advancedHint', skipSeen: 'seenHint' };
+const hints = { liteMode: 'liteHint', endOffset: 'endHint', collectDownloads: 'collectHint', advancedLibrary: 'advancedHint', skipSeen: 'seenHint', fileTemplate: 'fileTemplateHint' };
 function element(tag, className, value) { const node = document.createElement(tag); if (className) node.className = className; if (value != null) node.textContent = value; return node; }
-function notice(key, error = false) { const node = document.getElementById('notice'); node.textContent = t(key); node.classList.toggle('error', error); }
+function notice(key, error = false) { const node = document.getElementById('notice'); node.textContent = key ? t(key) : ''; node.classList.toggle('error', error); }
 async function save(key, value) { await chrome.storage.sync.set({ [key]: value }); config[key] = value; notice('saved'); }
 
 function renderPreferences() {
   document.documentElement.lang = SyrinNext.language(config);
+  document.title = t('title');
   SyrinUI.translate(document, config);
   document.getElementById('help').href = `help.html#${SyrinNext.language(config)}`;
   renderSettings(); renderPlatforms();
@@ -35,6 +36,7 @@ function renderSettings() {
       const name = element('span', '', t(key)); const input = document.createElement('input'); input.id = key;
       input.type = checkbox ? 'checkbox' : ranges[key] ? 'number' : 'text';
       if (checkbox) input.checked = !!config[key]; else input.value = config[key] ?? '';
+      if (key === 'fileTemplate') input.placeholder = t('fileTemplatePlaceholder');
       if (ranges[key]) [input.min, input.max, input.step] = ranges[key];
       input.addEventListener('change', async () => {
         let value = checkbox ? input.checked : input.value.trim();
@@ -79,20 +81,23 @@ function list(id, items, build) {
 
 async function renderData() {
   const generation = ++dataGeneration;
-  const data = await chrome.storage.local.get({ favorites: [], blockedAuthors: [], blockedKeywords: [], fbBlockHistory: [], fbImportedBlockHistory: [], downloadJobs: [], syrinSyncStatus: null, favQueue: null, favLoop: false, syrinRestoreRecovery: null, syrinRestorePending: null });
+  const data = await chrome.storage.local.get({ favorites: [], blockedAuthors: [], blockedKeywords: [], fbBlockHistory: [], fbImportedBlockHistory: [], downloadJobs: [], syrinSyncStatus: null, favQueue: null, favLoop: false, syrinRestoreRecovery: null, syrinRestorePending: null, snoozeUntil: 0 });
   if (generation !== dataGeneration) return;
+  const remaining = Math.max(0, (Number(data.snoozeUntil) || 0) - Date.now());
+  document.getElementById('snooze-state').textContent = remaining > 0 ? t('snoozeActive', { minutes: Math.max(1, Math.ceil(remaining / 60000)) }) : '';
+  document.getElementById('resume').disabled = remaining <= 0;
   libraryView.render(data);
   list('author-list', data.blockedAuthors, item => {
     const row = element('div', 'item'); const title = element('div', 'title', item.author); title.append(element('small', '', SyrinNext.platforms[item.platform]?.name || item.platform));
-    const remove = element('button', '', t('remove')); remove.addEventListener('click', () => edit('blockedAuthors', [], [item.key]).catch(() => notice('error', true))); row.append(title, remove); return row;
+    const remove = element('button', '', t('remove')); remove.type = 'button'; remove.addEventListener('click', () => edit('blockedAuthors', [], [item.key]).catch(() => notice('error', true))); row.append(title, remove); return row;
   });
   list('block-history', [...data.fbBlockHistory.filter(item => item.verified), ...data.fbImportedBlockHistory.filter(item => item.imported)].sort((a, b) => b.at - a.at), item => {
-    const row = element('div', 'item'); const title = SyrinUI.link(item.profile, item.name); title.append(element('small', '', new Date(item.at).toLocaleString(SyrinNext.language(config)))); row.append(title, element('span', 'badge', t(item.imported ? 'importedHistory' : 'complete'))); return row;
+    const row = element('div', 'item'); const title = SyrinUI.link(item.profile, item.name); title.append(element('small', '', new Date(item.at).toLocaleString(SyrinNext.language(config)))); row.append(title, element('span', 'badge', t(item.imported ? 'importedHistory' : 'blockVerified'))); return row;
   });
   list('download-list', [...data.downloadJobs].reverse(), job => {
     const row = element('div', 'item'); const title = job.page ? SyrinUI.link(job.page, job.title || job.filename) : element('div', 'title', job.title || job.filename);
     title.append(element('small', '', job.filename)); row.append(title, element('span', 'badge', t(job.state === 'in-progress' ? 'inProgress' : job.state)));
-    if (job.state === 'in-progress') { const cancel = element('button', '', t('cancel')); cancel.addEventListener('click', async () => { try { await chrome.runtime.sendMessage({ type: 'SN_CANCEL_DOWNLOAD', id: job.id }); } catch { notice('error', true); } }); row.append(cancel); }
+    if (job.state === 'in-progress') { const cancel = element('button', '', t('cancel')); cancel.type = 'button'; cancel.addEventListener('click', async () => { try { await chrome.runtime.sendMessage({ type: 'SN_CANCEL_DOWNLOAD', id: job.id }); } catch { notice('error', true); } }); row.append(cancel); }
     return row;
   });
   const syncLabel = ({ capacity: 'syncCapacity', 'merge-capacity': 'syncCapacity', 'older-protocol': 'syncUpgrade' })[data.syrinSyncStatus?.reason] || ({ synced: 'synced', pending: 'pending' })[data.syrinSyncStatus?.state] || 'localOnly';
@@ -108,12 +113,12 @@ async function renderData() {
 
 async function renderCleanup() {
   const generation = ++cleanupGeneration, group = document.getElementById('cleanup-group').value;
-  const result = await chrome.runtime.sendMessage({ type: 'SN_DATA_PREVIEW', group });
-  if (generation !== cleanupGeneration) return;
-  document.getElementById('cleanup-summary').textContent = !result?.ok ? t('error') : result.restorePending ? t('cleanupProtected') : result.present && result.count ? SyrinUI.text(config, 'cleanupSummary', result) : t('cleanupEmpty');
-  const empty = !result?.ok || !result.present || result.count === 0;
   const exportButton = document.getElementById('export-retained');
   exportButton.textContent = t(({ importedHistory: 'exportFullBackup', restoreBackup: 'exportRecovery', legacyBackup: 'exportBackup' })[group]);
+  const result = await chrome.runtime.sendMessage({ type: 'SN_DATA_PREVIEW', group });
+  if (generation !== cleanupGeneration) return;
+  document.getElementById('cleanup-summary').textContent = !result?.ok ? t('error') : result.restorePending ? t('cleanupProtected') : result.present && result.count ? t('cleanupSummary', result) : t('cleanupEmpty');
+  const empty = !result?.ok || !result.present || result.count === 0;
   exportButton.disabled = cleanupBusy || empty;
   document.getElementById('delete-retained').disabled = cleanupBusy || empty || !!result?.restorePending;
   document.getElementById('cleanup-group').disabled = cleanupBusy;
@@ -121,8 +126,9 @@ async function renderCleanup() {
 async function exportRetained() {
   const group = document.getElementById('cleanup-group').value;
   if (group === 'legacyBackup') {
-    const { syrinLegacyBackup } = await chrome.storage.local.get('syrinLegacyBackup');
-    if (syrinLegacyBackup) downloadJson(syrinLegacyBackup, 'SyrinNext-upgrade-backup.json');
+    const result = await chrome.runtime.sendMessage({ type: 'SN_DATA_EXPORT' });
+    if (!result?.ok || !result.legacyBackup) { notice('cleanupEmpty', true); return; }
+    downloadJson(result.legacyBackup, 'SyrinNext-upgrade-backup.json');
   } else await exportPortable(group === 'restoreBackup' ? 'SN_BACKUP_RECOVERY' : 'SN_BACKUP_EXPORT', group === 'restoreBackup' ? 'SyrinNext-before-restore.json' : 'SyrinNext-backup.json');
 }
 async function deleteRetained() {
@@ -135,7 +141,7 @@ async function deleteRetained() {
     if (!preview?.ok) { notice('error', true); return; }
     if (preview.restorePending) { notice('cleanupProtected', true); return; }
     if (!preview.present || !preview.count) return;
-    if (!await SyrinUI.confirm({ title: t('deleteRetained'), detail: SyrinUI.text(config, 'cleanupConfirm', { count: preview.count, group: t(group === 'importedHistory' ? 'importedHistory' : group) }), accept: t('deleteRetained'), settings: config })) return;
+    if (!await SyrinUI.confirm({ title: t('deleteRetained'), detail: t('cleanupConfirm', { count: preview.count, group: t(group === 'importedHistory' ? 'importedHistory' : group) }), accept: t('deleteRetained'), settings: config })) return;
     const result = await chrome.runtime.sendMessage({ type: 'SN_DATA_DELETE', group, version: preview.version });
     notice(result?.ok ? 'cleanupDone' : result?.error === 'cleanup-restore-pending' ? 'cleanupProtected' : result?.error === 'data-changed' ? 'cleanupChanged' : 'error', !result?.ok);
   } catch { notice('error', true); }
@@ -159,8 +165,8 @@ function cancelRestore() {
 }
 function renderRestorePreview() {
   if (!restorePreview) return;
-  document.getElementById('restore-summary').textContent = SyrinUI.text(config, 'restoreSummary', { ...restorePreview.counts, date: new Date(restorePreview.createdAt).toLocaleString(SyrinNext.language(config)) });
-  document.getElementById('restore-permissions').textContent = restorePreview.permissionsNeeded.length ? SyrinUI.text(config, 'restorePermissions', { sites: restorePreview.permissionsNeeded.map(site => SyrinNext.platforms[site].name).join(', ') }) : '';
+  document.getElementById('restore-summary').textContent = t('restoreSummary', { ...restorePreview.counts, date: new Date(restorePreview.createdAt).toLocaleString(SyrinNext.language(config)) });
+  document.getElementById('restore-permissions').textContent = restorePreview.permissionsNeeded.length ? t('restorePermissions', { sites: restorePreview.permissionsNeeded.map(site => SyrinNext.platforms[site].name).join(', ') }) : '';
 }
 async function previewRestore(file) {
   cancelRestore();
@@ -220,15 +226,31 @@ async function init() {
   renderPreferences(); await renderData(); await libraryView.init();
   document.querySelectorAll('nav a').forEach(link => link.addEventListener('click', () => SyrinUI.revealSection(link.hash.slice(1))));
   window.addEventListener('hashchange', () => SyrinUI.revealSection(location.hash.slice(1)));
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !document.getElementById('restore-preview').hidden) cancelRestore(); });
   SyrinUI.revealSection(location.hash.slice(1));
-  document.getElementById('language').addEventListener('change', async event => { await save('language', event.target.value); renderPreferences(); await renderData(); await libraryView.sources(); });
+  document.getElementById('language').addEventListener('change', async event => {
+    try { await save('language', event.target.value); renderPreferences(); await renderData(); await libraryView.sources(); }
+    catch { notice('error', true); }
+  });
   document.getElementById('allow-downloads').addEventListener('click', async () => { try { const granted = await chrome.permissions.request({ permissions: ['downloads'] }); notice(granted ? 'saved' : 'permissionDenied', !granted); await renderData(); } catch { notice('error', true); } });
-  document.getElementById('snooze').addEventListener('click', async () => { await chrome.storage.local.set({ snoozeUntil: Date.now() + 900000 }); notice('snoozed'); });
-  document.getElementById('resume').addEventListener('click', async () => { await chrome.storage.local.set({ snoozeUntil: 0 }); notice('saved'); });
+  document.getElementById('snooze').addEventListener('click', async () => {
+    try { await chrome.storage.local.set({ snoozeUntil: Date.now() + 900000 }); notice('snoozed'); await renderData(); }
+    catch { notice('error', true); }
+  });
+  document.getElementById('resume').addEventListener('click', async () => {
+    try { await chrome.storage.local.set({ snoozeUntil: 0 }); notice('saved'); await renderData(); }
+    catch { notice('error', true); }
+  });
   document.getElementById('export-library').addEventListener('click', () => exportLibrary().catch(() => notice('error', true)));
   document.getElementById('import-library').addEventListener('click', () => document.getElementById('import-file').click());
   document.getElementById('import-file').addEventListener('change', async event => { try { await importLibrary(event.target.files[0]); } catch { notice('invalidFile', true); } finally { event.target.value = ''; } });
-  document.getElementById('retry-sync').addEventListener('click', async () => { try { await chrome.runtime.sendMessage({ type: 'SN_SYNC_RETRY' }); await renderData(); } catch { notice('error', true); } });
+  document.getElementById('retry-sync').addEventListener('click', async () => {
+    try {
+      const result = await chrome.runtime.sendMessage({ type: 'SN_SYNC_RETRY' });
+      await renderData();
+      notice(!result?.ok ? 'error' : result.synced ? 'synced' : result.state === 'pending' ? 'pending' : 'localOnly', !result?.ok);
+    } catch { notice('error', true); }
+  });
   document.getElementById('export-full-backup').addEventListener('click', () => exportPortable('SN_BACKUP_EXPORT', 'SyrinNext-backup.json').catch(() => notice('error', true)));
   document.getElementById('export-restore-recovery').addEventListener('click', () => exportPortable('SN_BACKUP_RECOVERY', 'SyrinNext-before-restore.json').catch(() => notice('error', true)));
   document.getElementById('import-full-backup').addEventListener('click', () => document.getElementById('full-backup-file').click());
@@ -241,15 +263,26 @@ async function init() {
   document.getElementById('export-retained').addEventListener('click', () => exportRetained().catch(() => notice('error', true)));
   document.getElementById('delete-retained').addEventListener('click', deleteRetained);
   document.getElementById('diagnostics').addEventListener('click', async () => { try { await navigator.clipboard.writeText(await SyrinUI.diagnostics()); notice('copied'); } catch { notice('error', true); } });
-  document.getElementById('clear-seen').addEventListener('click', async () => { await chrome.storage.local.set({ seenIds: [] }); notice('saved'); });
+  document.getElementById('clear-seen').addEventListener('click', async () => {
+    try {
+      if (!await SyrinUI.confirm({ title: t('clearSeen'), detail: t('clearSeenConfirm'), accept: t('clearSeen'), settings: config })) return;
+      await chrome.storage.local.set({ seenIds: [], dlDone: {} });
+      notice('saved');
+    } catch { notice('error', true); }
+  });
   document.getElementById('clear-log').addEventListener('click', async () => {
-    try { const result = await chrome.runtime.sendMessage({ type: 'SN_DATA_CLEAR_LOG' }); notice(result?.ok ? 'saved' : 'error', !result?.ok); }
-    catch { notice('error', true); }
+    try {
+      if (!await SyrinUI.confirm({ title: t('clearLog'), detail: t('clearLogConfirm'), accept: t('clearLog'), settings: config })) return;
+      const result = await chrome.runtime.sendMessage({ type: 'SN_DATA_CLEAR_LOG' });
+      notice(result?.ok ? 'saved' : 'error', !result?.ok);
+    } catch { notice('error', true); }
   });
   document.getElementById('reset').addEventListener('click', async () => {
-    if (!await SyrinUI.confirm({ title: t('reset'), detail: t('resetHint'), accept: t('reset'), settings: config })) return;
-    await chrome.storage.sync.set(SyrinNext.defaults); location.reload();
+    try {
+      if (!await SyrinUI.confirm({ title: t('reset'), detail: t('resetHint'), accept: t('reset'), settings: config })) return;
+      await chrome.storage.sync.set(SyrinNext.defaults); location.reload();
+    } catch { notice('error', true); }
   });
-  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && ['favorites', 'blockedAuthors', 'blockedKeywords', 'fbBlockHistory', 'fbImportedBlockHistory', 'downloadJobs', 'syrinSyncStatus', 'favQueue', 'favLoop', 'syrinRestoreRecovery', 'syrinRestorePending', 'syrinLegacyBackup'].some(key => key in changes)) renderData().catch(() => notice('error', true)); });
+  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && ['favorites', 'blockedAuthors', 'blockedKeywords', 'fbBlockHistory', 'fbImportedBlockHistory', 'downloadJobs', 'syrinSyncStatus', 'favQueue', 'favLoop', 'syrinRestoreRecovery', 'syrinRestorePending', 'syrinLegacyBackup', 'snoozeUntil'].some(key => key in changes)) renderData().catch(() => notice('error', true)); });
 }
 init().catch(() => notice('error', true));

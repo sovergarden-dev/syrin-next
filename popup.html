@@ -2,20 +2,20 @@
 <html lang="vi">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Syrin Next</title><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="popup.css"></head>
 <body>
-  <header class="brand"><img src="icons/icon48.png" alt=""><div><div class="eyebrow">YOUR NEXT, YOUR CHOICE</div><h1>Syrin Next</h1><p class="muted" data-i18n="tagline"></p></div></header>
+  <header class="brand"><img src="icons/icon48.png" alt=""><div><div class="eyebrow" data-i18n="eyebrow"></div><h1>Syrin Next</h1><p class="muted" data-i18n="tagline"></p></div></header>
   <main>
     <label class="row toggle master"><strong data-i18n="enabled"></strong><input type="checkbox" id="enabled" data-setting="enabled" data-i18n-aria="enabled"></label>
-    <section class="card status-card" aria-live="polite"><span id="platform" class="eyebrow">Facebook Reels</span><strong id="status"></strong></section>
+    <section class="card status-card" aria-live="polite"><span id="platform" class="eyebrow"></span><strong id="status"></strong></section>
     <section class="preferences">
       <label class="row toggle"><span data-i18n="autoNext"></span><input type="checkbox" id="autoNext" data-setting="autoNext" data-i18n-aria="autoNext"></label>
       <label class="row toggle"><span data-i18n="adSkip"></span><input type="checkbox" id="adSkip" data-setting="adSkip" data-i18n-aria="adSkip"></label>
       <label class="row toggle"><span data-i18n="backgroundPlay"></span><input type="checkbox" id="backgroundPlay" data-setting="backgroundPlay" data-i18n-aria="backgroundPlay"></label>
     </section>
-    <div class="quick-actions"><button data-action="previous" data-i18n="previous"></button><button data-action="next" class="primary" data-i18n="next"></button><button data-action="pip" data-i18n="pip"></button><button data-action="download" data-i18n="download"></button></div>
-    <button id="snooze" class="wide" data-i18n="snooze"></button>
+    <div class="quick-actions"><button type="button" data-action="previous" data-i18n="previous"></button><button type="button" data-action="next" class="primary" data-i18n="next"></button><button type="button" data-action="pip" data-i18n="pip"></button><button type="button" data-action="download" data-i18n="download"></button></div>
+    <button type="button" id="snooze" class="wide" data-i18n="snooze"></button>
     <p id="notice" class="notice" role="status"></p>
   </main>
-  <footer><button id="options" data-i18n="settings"></button><button id="diagnostics" class="text-button" data-i18n="diagnostics"></button><a id="help" href="help.html" target="_blank" rel="noopener noreferrer" data-i18n="help"></a><span id="version" class="muted"></span></footer>
+  <footer><button type="button" id="options" data-i18n="settings"></button><button type="button" id="diagnostics" class="text-button" data-i18n="diagnostics"></button><a id="help" href="help.html" target="_blank" rel="noopener noreferrer" data-i18n="help"></a><span id="version" class="muted"></span></footer>
   <script src="shared.js"></script><script src="ui.js"></script><script src="popup.js"></script>
 </body>
 </html>

@@ -4,6 +4,9 @@ import json
 import zipfile
 
 root = Path(__file__).resolve().parent.parent
+FIXED_TIME = (1980, 1, 1, 0, 0, 0)
+
+
 def package_manifest():
     manifest = json.loads((root / 'manifest.json').read_text(encoding='utf-8'))
     if 'development' in manifest.get('version_name', ''):
@@ -20,19 +23,28 @@ def archive_path(manifest):
     return root / 'dist' / f"SyrinNext_{manifest['version']}{suffix}.zip"
 
 
+def file_bytes(name):
+    raw = (root / name).read_bytes()
+    return raw if name.endswith(('.png', '.zip')) else raw.replace(b'\r\n', b'\n')
+
+
+def write_entry(archive, name, data):
+    info = zipfile.ZipInfo(name, date_time=FIXED_TIME)
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.create_system = 3
+    info.external_attr = 0o644 << 16
+    archive.writestr(info, data)
+
+
 files = [
     'manifest.json', 'background.js', 'shared.js', 'ui.js', 'storage.js', 'content.js',
     'facebook.js', 'media.js', 'features.js', 'library.js', 'popup.html', 'popup.js', 'popup.css',
     'options.html', 'options.js', 'options.css', 'theme.css', 'hud.css', 'privacy.html', 'help.html',
-    'README.md', 'PRIVACY.md', 'CHANGELOG.md', 'LICENSE', 'docs/index.md',
-    'docs/biz/product.md', 'docs/arch/runtime.md', 'docs/plan/done/syrin-next.md',
-    'docs/research/syrin-next-verification.md',
-    'docs/plan/beta-verification.md', 'docs/research/offline-collection-sync.md',
-    'docs/ref/beta-install.md',
-    'docs/ref/beta-test.vi.md', 'docs/ref/beta-test.en.md', 'docs/ref/beta-feedback.md',
+    'README.md', 'PRIVACY.md', 'LICENSE',
     '_locales/en/messages.json', '_locales/vi/messages.json',
 ]
 files += [str(path.relative_to(root)).replace('\\', '/') for path in sorted((root / 'icons').glob('*.png'))]
+
 
 def verify_archive(archive, manifest):
     with zipfile.ZipFile(archive) as package:
@@ -43,8 +55,9 @@ def verify_archive(archive, manifest):
         if json.loads(package.read('manifest.json')) != manifest:
             raise SystemExit('Archive manifest does not match the intended identity')
         for name in files:
-            if name != 'manifest.json' and package.read(name) != (root / name).read_bytes():
+            if name != 'manifest.json' and package.read(name) != file_bytes(name):
                 raise SystemExit('Archive differs from the current source: ' + name)
+
 
 def main():
     manifest = package_manifest()
@@ -56,9 +69,9 @@ def main():
     with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED) as package:
         for name in files:
             if name == 'manifest.json':
-                package.writestr(name, json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
+                write_entry(package, name, (json.dumps(manifest, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
             else:
-                package.write(root / name, name)
+                write_entry(package, name, file_bytes(name))
     verify_archive(archive, manifest)
     print(f"Created {archive.name}: {len(files)} files, {archive.stat().st_size} bytes")
 

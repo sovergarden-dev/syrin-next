@@ -1,6 +1,6 @@
 # Syrin Next
 
-Bộ thử cho nhóm nhỏ gồm [hướng dẫn tiếng Việt](docs/ref/beta-test.vi.md), [tiếng Anh](docs/ref/beta-test.en.md) và [phiếu phản hồi](docs/ref/beta-feedback.md). Chủ dự án gửi trực tiếp; chưa có bản trên Chrome Web Store. Lệnh `npm run package:test-kit` kiểm tra ZIP khớp mã nguồn, đóng gói tài liệu và tạo mã gói/checksum để đối chiếu phản hồi với đúng bản cài.
+Bộ thử cho nhóm nhỏ gồm [hướng dẫn tiếng Việt](docs/ref/beta-test.vi.md), [tiếng Anh](docs/ref/beta-test.en.md), [hướng dẫn chuyển dữ liệu](docs/ref/beta-install.md) và [phiếu phản hồi](docs/ref/beta-feedback.md). Chủ dự án gửi trực tiếp; chưa có bản trên Chrome Web Store. Lệnh `npm run package:test-kit` kiểm tra ZIP khớp mã nguồn, đóng gói tài liệu và tạo mã gói/checksum để đối chiếu phản hồi với đúng bản cài.
 
 Xem Facebook Reels liền mạch, bỏ qua Reel được tài trợ và chủ động chặn tác giả trên Facebook.
 
@@ -29,8 +29,8 @@ Sau khi cập nhật mã nguồn, bấm **Reload** cho Syrin Next trong `chrome:
 - PiP theo video mới, kể cả khi bật chế độ giảm tác vụ phụ. Phát nền có thể bật riêng và được gỡ khi tắt tiện ích hoặc rời trang phù hợp.
 - PiP được mở bằng nút Phát nổi; tiện ích không tự mở cửa sổ khi đổi tab.
 - Tải clip hiện tại khi tìm được nguồn đúng clip, gồm định dạng progressive mới của Facebook. Nếu nguồn chưa được trang cung cấp, mở riêng Reel rồi thử lại. Quyền tải là tùy chọn; trạng thái tải được lấy từ Chrome.
-- Yêu thích, ghi chú, thư mục, playlist, lọc và tải hàng loạt vẫn có trong công cụ nâng cao. Thu thập link tải mặc định tắt; không chạy việc này chỉ vì bạn đang lướt video.
-- Các nhóm nâng cao, thư viện và nền tảng thử nghiệm được thu gọn. Đăng ký danh sách từ URL đã ngừng hoạt động; danh sách từng nhập vẫn được giữ và có thể quản lý bằng JSON.
+- Yêu thích và ghi chú khả dụng trong Thư viện; thư mục, playlist, lọc nâng cao và tải hàng loạt vẫn có trong công cụ nâng cao. Thu thập link tải mặc định tắt; không chạy việc này chỉ vì bạn đang lướt video.
+- Các mục Nhật ký chặn, Thư viện, Nâng cao, Nền tảng và Dữ liệu & chẩn đoán được thu gọn mặc định. Đăng ký danh sách từ URL đã ngừng hoạt động; danh sách từng nhập vẫn được giữ và có thể quản lý bằng JSON.
 - Sao lưu cục bộ gồm cài đặt, thư viện, tùy chọn hiển thị/âm lượng, lịch sử đã xem và nhật ký chặn. Có xem trước khi nhập, giữ bản trước khôi phục và tiếp tục hoặc hủy lần khôi phục bị gián đoạn.
 
 Việc tải hoàn tất không đồng nghĩa tiện ích đã kiểm chứng độc lập toàn bộ hình và tiếng. PiP/phát nền phụ thuộc khả năng và chính sách của trình duyệt. Đổi tab, đổi cửa sổ và thu nhỏ cửa sổ là các tình huống kiểm thử khác nhau.
@@ -49,7 +49,7 @@ Syrin Next giữ dữ liệu cũ và tạo bản sao nâng cấp cục bộ. Th�
 
 Trong **Dữ liệu & chẩn đoán**, chọn **Xuất bản sao đầy đủ** để giữ dữ liệu trước khi chuyển bản cài. Nhập bản sao thay cài đặt và gộp danh sách, giữ mục đã có trên máy. Nhật ký nhập lại được đánh dấu riêng và không thực hiện chặn/bỏ chặn Facebook. Giới hạn file là 2 MB; quyền trình duyệt và file video đã tải không chuyển theo. Tải lại các tab video sau khi khôi phục.
 
-[Hướng dẫn nhanh](help.html#vi) giải thích các nút và cách báo lỗi. File sao lưu chứa dữ liệu riêng tư; chỉ gửi bản chẩn đoán đã xem lại khi báo lỗi.
+[Hướng dẫn nhanh](help.html#vi) giải thích các nút, phím tắt `Alt + Shift`, mẫu tên file và cách báo lỗi. File sao lưu chứa dữ liệu riêng tư; chỉ gửi bản chẩn đoán đã xem lại khi báo lỗi.
 
 ## Phát triển và kiểm chứng
 
@@ -63,11 +63,12 @@ npm test
 npm run test:browser
 npm run package
 npm run test:package
+npm run package:test-kit
 ```
 
-`check` kiểm tra cú pháp ES2023, manifest và liên kết file. Unit tests chạy các script sản phẩm trong DOM cô lập. Browser tests nạp extension vào Chromium với profile tạm, chặn mạng Facebook bằng trang kiểm thử và kiểm tra UI, luồng chặn, phát nền cùng Document PiP với luồng hình thật do fixture tạo. Các bài test không dùng tài khoản Facebook cá nhân.
+`check` kiểm tra cú pháp ES2023 cho script runtime và tooling, manifest, `_locales`, khóa giao diện `ui.js` và liên kết file cục bộ (kể cả liên kết có `#`). Unit tests chạy các script sản phẩm trong DOM cô lập. Browser tests nạp extension vào Chromium với profile tạm, chặn mạng Facebook bằng trang kiểm thử và kiểm tra UI, luồng chặn, phát nền cùng Document PiP với luồng hình thật do fixture tạo. Các bài test không dùng tài khoản Facebook cá nhân.
 
-Gói cài thử nằm trong `dist/`; chỉ chứa các file runtime và hướng dẫn, không có dependency phát triển hay profile trình duyệt. Manifest giữ số phiên bản đã phát hành gần nhất cho đến khi có lệnh phát hành; nhãn development phân biệt bản đang sửa.
+Gói cài extension trong `dist/` được đóng gói tái lập (timestamp cố định, chuẩn hóa xuống dòng LF) và chỉ chứa các file runtime cùng tài liệu người dùng ở thư mục gốc (`README.md`, `PRIVACY.md`, `LICENSE`, `help.html`, `privacy.html`), không có tài liệu nghiên cứu nội bộ, dependency phát triển hay profile trình duyệt. Gói `test-kit` đóng gói thêm hướng dẫn thử song ngữ, hướng dẫn chuyển dữ liệu, phiếu phản hồi và checksum. Manifest giữ số phiên bản đã phát hành gần nhất cho đến khi có lệnh phát hành; nhãn development phân biệt bản đang sửa.
 
 Đo lõi điều hướng trên fixture Chromium, so với baseline đã khảo sát:
 
@@ -83,7 +84,8 @@ Phải kiểm tra DOM Facebook hiện tại bằng tài khoản thử nghiệm v
 
 - [Phạm vi sản phẩm](docs/biz/product.md)
 - [Kiến trúc và lưu trữ](docs/arch/runtime.md)
-- [Kế hoạch và tiêu chí nghiệm thu](docs/plan/done/syrin-next.md)
+- [Kế hoạch xác minh beta hiện hành](docs/plan/beta-verification.md)
+- [Kế hoạch và tiêu chí nghiệm thu đã hoàn tất](docs/plan/done/syrin-next.md)
 - [Kết quả kiểm chứng](docs/research/syrin-next-verification.md)
 - [Nhật ký thay đổi](CHANGELOG.md)
 - [Lịch sử Auto Next](https://github.com/sovergarden-dev/syrin-next/blob/c0805277e57e22fc18ecb663e2da49696030a36e/README.md)
@@ -92,4 +94,4 @@ Phải kiểm tra DOM Facebook hiện tại bằng tài khoản thử nghiệm v
 
 Syrin Next is a Facebook-first Chrome extension for continuous Reels playback, scoped sponsored-content skipping and target-confirmed Facebook blocking. It includes optional PiP, background play, exact-source downloads and library tools. Its interface supports English and Vietnamese.
 
-This is an unreleased development build. Load the folder containing `manifest.json` as an unpacked extension, or run the checks above before packaging. Keep the same unpacked-extension directory when updating if you want to preserve its identity and data. See [privacy](PRIVACY.md) and the [verification plan](docs/plan/done/syrin-next.md) before public distribution.
+This is an unreleased development build. Load the folder containing `manifest.json` as an unpacked extension, or run the checks above before packaging. Keep the same unpacked-extension directory when updating if you want to preserve its identity and data. See the [English tester guide](docs/ref/beta-test.en.md), [data transfer guide](docs/ref/beta-install.md#english), [feedback form](docs/ref/beta-feedback.md), [privacy policy](PRIVACY.md) and [active beta verification plan](docs/plan/beta-verification.md) before public distribution.

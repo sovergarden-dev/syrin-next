@@ -1,7 +1,7 @@
 let config = { ...SyrinNext.defaults };
 let activeTab = null;
 let snoozeUntil = 0;
-const t = key => SyrinUI.text(config, key);
+const t = (key, values) => SyrinUI.text(config, key, values);
 const notice = (key, error = false) => { const element = document.getElementById('notice'); element.textContent = t(key); element.classList.toggle('error', error); };
 
 async function status() {
@@ -11,10 +11,16 @@ async function status() {
     if (activeTab?.id) result = await chrome.tabs.sendMessage(activeTab.id, { type: 'AUTONEXT_STATUS' });
   } catch {}
   const site = result?.site || SyrinNext.siteOf(activeTab?.url || '');
+  const relevant = !!result?.relevant;
+  const remaining = Math.max(0, snoozeUntil - Date.now());
+  const snoozed = remaining > 0;
   document.getElementById('platform').textContent = SyrinNext.platforms[site]?.name || 'Syrin Next';
-  document.getElementById('status').textContent = t(result?.relevant ? result.state || (result.enabled ? 'ready' : 'off') : site ? 'reconnect' : 'unsupported');
-  document.querySelectorAll('[data-action]').forEach(button => { button.disabled = !result?.relevant || !config.enabled; });
-  document.getElementById('snooze').textContent = t(snoozeUntil > Date.now() ? 'resume' : 'snooze');
+  const state = relevant ? (snoozed ? 'snoozed' : result.state || (result.enabled ? 'ready' : 'off')) : site ? 'reconnect' : 'unsupported';
+  document.getElementById('status').textContent = state === 'snoozed' && snoozed ? t('snoozeRemaining', { minutes: Math.max(1, Math.ceil(remaining / 60000)) }) : t(state);
+  document.querySelectorAll('[data-action]').forEach(button => { button.disabled = !relevant || !config.enabled; });
+  const snoozeButton = document.getElementById('snooze');
+  snoozeButton.textContent = t(snoozed ? 'resume' : 'snooze');
+  snoozeButton.disabled = !snoozed && (!relevant || !config.enabled);
 }
 
 async function init() {
@@ -26,8 +32,13 @@ async function init() {
   for (const input of document.querySelectorAll('[data-setting]')) {
     input.checked = !!config[input.dataset.setting];
     input.addEventListener('change', async () => {
-      try { config[input.dataset.setting] = input.checked; await chrome.storage.sync.set({ [input.dataset.setting]: input.checked }); await status(); }
-      catch { input.checked = !input.checked; notice('error', true); }
+      const key = input.dataset.setting;
+      try {
+        config[key] = input.checked;
+        await chrome.storage.sync.set({ [key]: input.checked });
+        if (activeTab?.id) await chrome.tabs.sendMessage(activeTab.id, { type: 'AUTONEXT_CONFIG', settings: { [key]: input.checked } }).catch(() => {});
+        await status();
+      } catch { input.checked = !input.checked; config[key] = input.checked; notice('error', true); }
     });
   }
   for (const button of document.querySelectorAll('[data-action]')) button.addEventListener('click', async () => {
@@ -35,8 +46,12 @@ async function init() {
     catch { notice('reconnect', true); }
   });
   document.getElementById('snooze').addEventListener('click', async () => {
-    snoozeUntil = snoozeUntil > Date.now() ? 0 : Date.now() + 15 * 60 * 1000;
-    await chrome.storage.local.set({ snoozeUntil }); await status();
+    const previous = snoozeUntil;
+    try {
+      snoozeUntil = snoozeUntil > Date.now() ? 0 : Date.now() + 15 * 60 * 1000;
+      await chrome.storage.local.set({ snoozeUntil });
+      await status();
+    } catch { snoozeUntil = previous; notice('error', true); }
   });
   document.getElementById('options').addEventListener('click', () => chrome.runtime.sendMessage({ type: 'SN_OPEN_OPTIONS', sourceTabId: activeTab?.id, section: 'viewing' }));
   document.getElementById('diagnostics').addEventListener('click', async () => {

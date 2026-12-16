@@ -1,6 +1,6 @@
-# Cài đặt Syrin Next beta
+# Cài đặt Syrin Next beta / Beta install and data transfer
 
-Gói beta unpacked có định danh cố định riêng, khác với bản nguồn cũ không có key. Đây là bản thử nghiệm, chưa phải bản trên Chrome Web Store.
+Gói beta unpacked có định danh cố định riêng, khác với bản nguồn cũ không có key. Đây là bản thử nghiệm, chưa phải bản trên Chrome Web Store. ([English below](#english))
 
 ## Chuyển từ bản đang dùng
 
@@ -29,3 +29,15 @@ Hiện chưa có mục Chrome Web Store. Khi tạo mục đó, phải đối chi
 ## Quay lại bản cũ
 
 Tắt bản beta rồi bật lại bản cũ và tải lại tab Facebook. Các mục mới tạo trong beta cần xuất JSON và nhập trở lại nếu muốn giữ chúng ở bản cũ. Giữ bản sao xuất trước khi gỡ bất kỳ bản nào.
+
+## English
+
+The unpacked beta ZIP uses its own pinned public key, giving it a separate Extension ID (`lpchpfodbnamfkompdindpcpdcghodno`) from an unkeyed source checkout. This is a local development build, not a Chrome Web Store item.
+
+1. In your existing installation, open Settings & library → Data & diagnostics → Export full backup (or Library → Export JSON for library-only data).
+2. Keep the old installation installed, disable it in `chrome://extensions`, and never enable both extensions on the same Facebook tab.
+3. Extract the `-beta` ZIP into a permanent folder, enable Developer mode in `chrome://extensions`, select Load unpacked and pick the folder containing `manifest.json`.
+4. In the beta installation, open Data & diagnostics → Choose a backup to restore, review the preview and select Apply backup. Settings are replaced; lists merge while keeping local entries. Imported block history is labeled separately and never blocks or unblocks anyone on Facebook.
+5. Re-grant optional permissions (downloads or experimental platforms) if needed and reload open video tabs.
+
+Full backups (up to 2 MB) include settings, library data, playback/HUD preferences, watched IDs and block history; they exclude cookies, passwords, permissions and downloaded files. A pre-restore copy stays on the device so interrupted restores can be resumed or cancelled. To roll back, disable the beta, re-enable your previous installation and reload Facebook; export any new beta data before uninstalling.

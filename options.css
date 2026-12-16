@@ -5,8 +5,8 @@ nav { display: grid; gap: 6px; margin-bottom: 30px; }
 nav a { padding: 11px 12px; color: var(--sn-muted); text-decoration: none; border-radius: var(--sn-small); }
 nav a:hover, nav a:focus { background: var(--sn-surface); color: var(--sn-text); }
 main { min-width: 0; }
-main > header { margin-bottom: 28px; }
-h1 { margin-top: 8px; font-size: 31px; }
+main > header { margin-bottom: 20px; }
+h1 { margin-top: 8px; font-size: 30px; }
 main > section, main > details { margin-bottom: 22px; scroll-margin-top: 24px; }
 section:target, details:target { border-color: var(--sn-accent); }
 summary { cursor: pointer; }
@@ -18,15 +18,18 @@ details[open] > summary { margin-bottom: 1em; }
 .item:last-child { border-bottom: 0; }
 .item .title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .item small { display: block; color: var(--sn-muted); }
-.item button { padding: 5px 9px; font-size: 12px; }
-.data-actions { margin: 18px 0; }
-#notice { position: sticky; top: 12px; background: var(--sn-bg); z-index: 1; }
+.item button { padding: 5px 9px; font-size: var(--sn-text-sm); }
+.data-actions { margin: 16px 0; }
+.sync-row { margin-top: 16px; }
+#restore-preview { margin: 16px 0 20px; }
+#retained-data { margin: 20px 0; padding-top: 16px; border-top: 1px solid var(--sn-border); }
+#notice { position: sticky; top: 12px; z-index: 10; background: var(--sn-surface); border: 1px solid var(--sn-border); border-radius: var(--sn-small); padding: 10px 14px; margin: 0 0 18px; min-height: 0; box-shadow: var(--sn-shadow-sm); }
+#notice:empty { display: none; }
 .source-card { display: flex; gap: 12px; align-items: end; margin-bottom: 22px; }
 .source-card .field { flex: 1; margin: 0; }
 .library-tools { margin: 12px 0; }
 .library-tools input, .library-tools select { flex: 1; }
 .item-actions { display: flex; flex-wrap: wrap; gap: 4px; max-width: 180px; justify-content: flex-end; }
 .favorite-note { white-space: pre-wrap; }
-.item input.item-check { appearance: auto; width: 16px; height: 16px; flex-basis: 16px; }
-.item input.item-check::after { display: none; }
-@media (max-width: 760px) { .layout { display: block; padding: 22px 16px; } aside { position: static; margin-bottom: 24px; } nav { display: flex; flex-wrap: wrap; gap: 0; margin-bottom: 8px; } nav a { padding: 8px; } .home { margin-bottom: 14px; } h1 { font-size: 26px; } }
+.item-check { width: 16px; height: 16px; flex: 0 0 16px; accent-color: var(--sn-accent); cursor: pointer; }
+@media (max-width: 760px) { .layout { display: block; padding: 22px 16px; } aside { position: static; margin-bottom: 24px; } nav { display: flex; flex-wrap: wrap; gap: 0; margin-bottom: 8px; } nav a { padding: 8px; } .home { margin-bottom: 14px; } h1 { font-size: var(--sn-text-xl); } }

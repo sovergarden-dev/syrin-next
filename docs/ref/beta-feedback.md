@@ -11,14 +11,14 @@
 
 | Task / Bài | Pass, Problem, Not tested / Đạt, Có lỗi, Chưa thử | Needed help? / Cần trợ giúp? | Observation / Ghi nhận |
 | --- | --- | --- | --- |
-| Auto-next / Tự lướt | | | |
-| Actual sponsored Reel / Reel tài trợ thật | | | |
-| Background / Phát nền | | | |
-| PiP picture and sound / Hình và tiếng PiP | | | |
-| Correct download / Tải đúng clip | | | |
-| Block target and cancellation / Đúng tác giả và hủy chặn | | | |
-| Backup preview / Xem trước sao lưu | | | |
-| Cleanup preview and cancellation / Xem trước và hủy dọn dữ liệu | | | |
+| 1. Auto-next / Tự lướt | | | |
+| 2. Actual sponsored Reel / Reel tài trợ thật | | | |
+| 3. Background playback / Phát nền | | | |
+| 4. PiP picture and sound / Hình và tiếng PiP | | | |
+| 5. Correct download / Tải đúng clip | | | |
+| 6. Block target and cancellation / Đúng tác giả và hủy chặn | | | |
+| 7. Backup preview / Xem trước sao lưu | | | |
+| 8. Cleanup preview and cancellation / Xem trước và hủy dọn dữ liệu | | | |
 
 ## Problem / Vấn đề
 
