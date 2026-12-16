@@ -51,3 +51,33 @@ test('diagnostic exports omit viewing URLs, author names and message text', asyn
   assert.equal(JSON.stringify(report).includes('Private Author'), false);
   assert.equal(JSON.stringify(report).includes('/reel/secret'), false);
 });
+
+test('Relay nested progressive delivery and secondary video_id fields resolve only for the matching video', async t => {
+  const data = { relay: { id: 'relay-node-1', video_id: '123', videoDeliveryResponseFragment: { videoDeliveryResponseResult: { progressive_urls: [{ progressive_url: 'https://video.fbcdn.net/relay-sd.mp4', failure_reason: null, metadata: { quality: 'SD' } }, { progressive_url: 'https://video.fbcdn.net/relay-hd.mp4', failure_reason: null, metadata: { quality: 'HD' } }] } } } };
+  const f = await fixture({ files: [], html: '<article><video></video></article><script type="application/json">' + JSON.stringify(data) + '</script>' }); t.after(f.close);
+  const video = f.prepareVideo(f.document.querySelector('video'), 'blob:fixture');
+  assert.equal(f.window.SyrinMedia.source({ id: 'fb:123', url: 'https://www.facebook.com/reel/123', video }, true)?.url, 'https://video.fbcdn.net/relay-hd.mp4');
+  assert.equal(f.window.SyrinMedia.source({ id: 'fb:999', url: 'https://www.facebook.com/reel/999', video }, true), null);
+});
+
+test('download suppresses started notification when Chrome reports an already-terminal state', async t => {
+  const f = await fixture({ files: [] }); t.after(f.close);
+  const states = [], completed = [];
+  const media = f.window.SyrinMedia.create({ context: () => ({ id: 'fb:123', url: 'https://www.facebook.com/reel/123', title: 'Clip', video: f.document.querySelector('video') }), filename: () => 'clip.mp4', notify: state => states.push(state), completed: id => completed.push(id) });
+  f.window.chrome.runtime.sendMessage = async () => ({ ok: true, id: 42, state: 'complete' });
+  await media.download();
+  assert.equal(states.includes('started'), false);
+  assert.equal(states.includes('complete'), true);
+  assert.deepEqual(completed, ['fb:123']);
+});
+
+test('cleared dlDone synced via storage.onChanged is not resurrected by a subsequent download', async t => {
+  const f = await fixture({ local: { dlDone: { 'fb:old': 1 } } }); t.after(f.close);
+  const originalSend = f.window.chrome.runtime.sendMessage;
+  f.window.chrome.runtime.sendMessage = async message => (message?.type === 'AUTONEXT_DOWNLOAD' ? { ok: true, id: 77, state: 'complete' } : originalSend(message));
+  await f.window.chrome.storage.local.set({ dlDone: {} });
+  await f.flush();
+  await f.send({ type: 'VIP_ACTION', action: 'download' });
+  await f.flush();
+  assert.deepEqual(Object.keys(f.local.dlDone), ['fb:123']);
+});

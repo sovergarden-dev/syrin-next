@@ -54,24 +54,25 @@ test('active smart PiP follows a replaced video in lite mode', async t => {
   assert.equal(closes, 0);
   assert.deepEqual(streams, []);
   pendingTracks.push({ readyState: 'live', stop() { this.readyState = 'ended'; } });
-  const tick = f.intervals.get([...f.intervals].find(([, interval]) => interval.ms === 800)[0]).fn;
-  tick(); await f.flush();
+  await f.advance(1000);
   assert.equal(captures, 1);
   assert.deepEqual(streams, ['https://video.fbcdn.net/123.mp4']);
-  tick(); await f.flush();
+  await f.advance(1000);
   assert.equal(captures, 1);
   frameReady = true;
+  const proxy = pipDocument.querySelector('video');
   const nextVideo = f.prepareVideo(f.document.createElement('video'), 'https://video.fbcdn.net/456.mp4');
   nextVideo.readyState = 0;
   f.document.querySelector('video').replaceWith(nextVideo);
   await f.window.chrome.storage.sync.set({ liteMode: true }); await f.flush();
-  tick(); await f.flush();
+  await f.advance(1000);
   assert.deepEqual(streams, ['https://video.fbcdn.net/123.mp4']);
+  assert.equal(proxy.paused, false);
   nextVideo.readyState = 4;
-  tick(); await f.flush();
+  await f.advance(1000);
   assert.deepEqual(streams, ['https://video.fbcdn.net/123.mp4', 'https://video.fbcdn.net/456.mp4']);
   activeStream.getVideoTracks()[0].stop();
-  tick(); await f.flush();
+  await f.advance(1000);
   assert.equal(activeStream.getVideoTracks()[0].readyState, 'live');
 });
 
@@ -88,10 +89,9 @@ test('MediaStream PiP follows pause and resume and releases only its cloned trac
   await f.send({ type: 'VIP_ACTION', action: 'pip' });
   const proxy = pipDocument.querySelector('video');
   Object.defineProperty(proxy, 'videoWidth', { value: 320 });
-  const tick = [...f.intervals.values()].find(interval => interval.ms === 800).fn;
-  video.pause(); tick(); await f.flush();
+  video.pause(); await f.advance(1000);
   assert.equal(proxy.paused, true);
-  await video.play(); tick(); await f.flush();
+  await video.play(); await f.advance(1000);
   assert.equal(proxy.paused, false);
   await f.send({ type: 'VIP_ACTION', action: 'pip' });
   assert.equal(sourceTrack.readyState, 'live');
@@ -109,17 +109,49 @@ test('PiP follows video-track replacement inside the same MediaStream and releas
   f.window.documentPictureInPicture = { requestWindow: async () => ({ document: pipDocument, addEventListener() {}, close() {} }) };
   await f.send({ type: 'VIP_ACTION', action: 'pip' });
   const proxy = pipDocument.querySelector('video'); Object.defineProperty(proxy, 'videoWidth', { value: 320 });
-  const tick = [...f.intervals.values()].find(interval => interval.ms === 800).fn;
-  current = makeTrack('second'); tick(); await f.flush();
+  current = makeTrack('second'); await f.advance(1000);
   assert.equal(proxy.srcObject.id, 'second-copy');
   assert.equal(copies[0].readyState, 'ended');
   assert.equal(first.readyState, 'live');
-  current.enabled = false; tick(); await f.flush();
+  current.enabled = false; await f.advance(1000);
   assert.equal(proxy.srcObject.getVideoTracks()[0].enabled, false);
-  current.stop(); tick(); await f.flush();
+  current.stop(); await f.advance(1000);
   assert.equal(proxy.paused, true);
   assert.equal(proxy.srcObject.getVideoTracks()[0].readyState, 'ended');
   assert.equal(copies.length, 3);
-  tick(); await f.flush();
+  await f.advance(1000);
   assert.equal(copies.length, 3);
+});
+
+test('overlapping PiP opens are serialized and leaving Reels closes Document PiP cleanly', async t => {
+  const f = await fixture(); t.after(f.close);
+  let resolveWin, requests = 0, closes = 0;
+  const pipDocument = f.document.implementation.createHTMLDocument('PiP');
+  f.window.documentPictureInPicture = {
+    requestWindow: () => { requests++; return new Promise(resolve => { resolveWin = resolve; }); }
+  };
+  const first = f.send({ type: 'VIP_ACTION', action: 'pip' });
+  const second = f.send({ type: 'VIP_ACTION', action: 'pip' });
+  assert.equal(requests, 1);
+  resolveWin({ document: pipDocument, addEventListener() {}, close() { closes++; } });
+  await Promise.all([first, second]);
+  assert.equal(requests, 1);
+  f.window.history.replaceState({}, '', '/');
+  await f.advance(1500);
+  assert.equal(closes, 1);
+});
+
+test('leaving native PiP never automatically reopens PiP on a replacement video', async t => {
+  const f = await fixture(); t.after(f.close);
+  let nativeRequests = 0;
+  const firstVideo = f.document.querySelector('video');
+  firstVideo.requestPictureInPicture = async () => { nativeRequests++; };
+  await f.send({ type: 'VIP_ACTION', action: 'pip' });
+  assert.equal(nativeRequests, 1);
+  const nextVideo = f.prepareVideo(f.document.createElement('video'), 'https://video.fbcdn.net/456.mp4');
+  nextVideo.requestPictureInPicture = async () => { nativeRequests++; };
+  firstVideo.replaceWith(nextVideo);
+  firstVideo.dispatchEvent(new f.window.Event('leavepictureinpicture', { bubbles: true }));
+  await f.advance(1500);
+  assert.equal(nativeRequests, 1);
 });

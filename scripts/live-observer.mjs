@@ -54,22 +54,26 @@ export function installObserver(binding, observeSponsored = false) {
   window.addEventListener('pagehide', () => emit('pagehide'), { signal: abort.signal });
   const badges = new Set(), observers = [];
   const badge = node => {
-    if (node.nodeType !== 1 || !node.matches('.an-skip-badge') || badges.has(node)) return;
+    if (node.nodeType !== 1 || !node.matches('[data-syrin-badge], .an-skip-badge') || badges.has(node)) return;
     badges.add(node);
     const inspect = () => {
-      if (node.style.opacity === '0') return;
-      const reason = /quảng cáo|sponsored/i.test(node.textContent || '') ? 'ad' : 'other';
+      const target = node.shadowRoot?.querySelector('[role="status"], .an-skip-badge') || node;
+      if (node.hidden || target.hidden || node.style.opacity === '0' || target.style.opacity === '0') return;
+      const text = (target.textContent || '').trim();
+      if (!text) return;
+      const reason = /quảng cáo|được tài trợ|sponsored/i.test(text) ? 'ad' : 'other';
       const container = api.context()?.container;
       const labels = container ? [...container.querySelectorAll('a,span')].filter(element => !element.children.length && ['sponsored', 'được tài trợ', 'advertisement', 'quảng cáo'].includes(element.textContent.trim().toLowerCase()) && element.getBoundingClientRect().width > 0).slice(0, 8).map(element => ({ text: element.textContent.trim().toLowerCase(), caption: !!element.closest('[data-ad-preview="message"],[data-testid*="caption"],[role="comment"]'), adLink: /facebook\.com\/(?:ads\/|adpreferences)/i.test(element.closest('a')?.href || '') })) : [];
       emit('skip-badge', { reason, clip: identity(clips, api.clipId()), labels });
     };
     const observer = new MutationObserver(inspect);
-    observer.observe(node, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style'] });
+    observer.observe(node.shadowRoot || node, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'hidden', 'class'] });
+    if (node.shadowRoot) observer.observe(node, { attributes: true, attributeFilter: ['style', 'hidden', 'class'] });
     observers.push(observer); inspect();
   };
   const rootObserver = new MutationObserver(rows => { for (const row of rows) for (const node of row.addedNodes) badge(node); });
   rootObserver.observe(document.documentElement, { childList: true });
-  document.querySelectorAll('.an-skip-badge').forEach(badge);
+  document.querySelectorAll('[data-syrin-badge], .an-skip-badge').forEach(badge);
   const unsubscribe = api.onClipChange(sample);
   timer = setInterval(sample, 5000);
   const stopAudio = () => { if (!audio) return; audio.stream.getTracks().forEach(track => track.stop()); audio.context.close().catch(() => {}); audio = null; };

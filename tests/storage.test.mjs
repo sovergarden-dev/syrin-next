@@ -349,3 +349,68 @@ test('favorite ordering changes preserve the records and their notes', async t =
   assert.deepEqual(f.local.favorites.map(item => item.id), ['fb:2', 'fb:1']);
   assert.deepEqual(f.local.favorites.map(item => item.note), ['Second note', 'First note']);
 });
+
+test('SN_SYNC_RETRY preserves an incomplete pending remote snapshot instead of overwriting peer chunks', async t => {
+  const f = await fixture({ files: [], local: { blockedAuthors: [author('alice')] } }); t.after(f.close);
+  await f.window.SyrinStore.migrate();
+  const pendingHead = { version: 2, revision: 'peer_rev', parts: 2, bytes: 120 };
+  await f.window.chrome.storage.sync.set({ syrinSyncHead: pendingHead, syrinSyncData_peer_rev_0: '{"devices":[]' });
+  const retry = await f.window.SyrinStore.execute({ type: 'SN_SYNC_RETRY' });
+  assert.equal(retry.synced, false);
+  assert.deepEqual(f.sync.syrinSyncHead, pendingHead);
+  assert.equal(f.sync.syrinSyncData_peer_rev_0, '{"devices":[]');
+  assert.equal(f.local.syrinSyncStatus.state, 'pending');
+});
+
+test('publishing removes stale orphaned syrinSyncData chunks left by interrupted or concurrent writes', async t => {
+  const f = await fixture({ files: [] }); t.after(f.close);
+  await f.window.chrome.storage.sync.set({ syrinSyncData_0_orphan_0: '{"stale":true}', syrinSyncData_0_orphan_1: 'tail' });
+  const result = await edit(f, 'blockedAuthors', [author('alice')]);
+  assert.equal(result.synced, true);
+  assert.equal(f.sync.syrinSyncData_0_orphan_0, undefined);
+  assert.equal(f.sync.syrinSyncData_0_orphan_1, undefined);
+  assert.ok(f.sync.syrinSyncHead?.revision);
+});
+
+test('portable export and restore sanitize small pipSize and legacy favorite URLs instead of failing recovery', async t => {
+  const source = await fixture({ files: [], settings: { autoNext: false }, local: { favorites: [{ id: 'fb:123', page: 'https://www.facebook.com/reel/123?utm=1', title: 'Clip', ts: 10 }], pipSize: { w: 80, h: 80 } } }); t.after(source.close);
+  const target = await fixture({ files: [], settings: { autoNext: true }, local: { favorites: [{ id: 'fb:456', page: 'https://www.facebook.com/reel/456?ref=share', title: 'Old', ts: 5 }, { id: 'bad', page: 'javascript:alert(1)', title: 'Invalid' }], pipSize: { w: 90, h: 90 } } }); t.after(target.close);
+  const exported = await source.window.SyrinStore.execute({ type: 'SN_BACKUP_EXPORT' });
+  assert.equal(exported.ok, true);
+  assert.equal(exported.backup.preferences.pipSize, undefined);
+  assert.equal((await target.window.SyrinStore.execute({ type: 'SN_BACKUP_PREVIEW', backup: exported.backup })).ok, true);
+  const restored = await target.window.SyrinStore.execute({ type: 'SN_BACKUP_RESTORE', backup: exported.backup });
+  assert.equal(restored.ok, true);
+  assert.equal(target.sync.autoNext, false);
+  assert.deepEqual(target.local.favorites.map(item => item.id).sort(), ['fb:123', 'fb:456']);
+});
+
+test('SN_DATA_EXPORT returns retained legacy backup and empty legacy objects report absent in preview', async t => {
+  const fresh = await fixture({ files: [] }); t.after(fresh.close);
+  await fresh.window.SyrinStore.migrate();
+  const freshPreview = await fresh.window.SyrinStore.execute({ type: 'SN_DATA_PREVIEW', group: 'legacyBackup' });
+  assert.equal(freshPreview.ok, true);
+  assert.equal(freshPreview.present, false);
+  assert.equal(freshPreview.count, 0);
+
+  const emptyObj = await fixture({ files: [], local: { syrinDataVersion: 1, syrinLegacyBackup: {} } }); t.after(emptyObj.close);
+  const emptyPreview = await emptyObj.window.SyrinStore.execute({ type: 'SN_DATA_PREVIEW', group: 'legacyBackup' });
+  assert.equal(emptyPreview.present, false);
+  assert.equal(emptyPreview.count, 0);
+
+  const legacy = await fixture({ files: [], local: { syrinDataVersion: 1, syrinLegacyBackup: { favorites: [{ id: 'fb:1' }] } } }); t.after(legacy.close);
+  const exported = await legacy.window.SyrinStore.execute({ type: 'SN_DATA_EXPORT' });
+  assert.equal(exported.ok, true);
+  assert.deepEqual(exported.legacyBackup, { favorites: [{ id: 'fb:1' }] });
+});
+
+test('corrupt remote sync snapshot with mismatched byte count preserves local data and allows retry publish', async t => {
+  const f = await fixture({ files: [], local: { blockedAuthors: [author('alice')] } }); t.after(f.close);
+  await f.window.SyrinStore.migrate();
+  await f.window.chrome.storage.sync.set({ syrinSyncHead: { version: 2, revision: 'corrupt_rev', parts: 1, bytes: 999 }, syrinSyncData_corrupt_rev_0: '{}' });
+  await f.window.SyrinStore.execute({ type: 'SN_SYNC_PULL' });
+  assert.deepEqual(f.local.blockedAuthors.map(item => item.key), ['fb:alice']);
+  const retry = await f.window.SyrinStore.execute({ type: 'SN_SYNC_RETRY' });
+  assert.equal(retry.ok, true);
+  assert.equal(retry.synced, true);
+});

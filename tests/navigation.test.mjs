@@ -141,3 +141,82 @@ test('re-enabling automation immediately restores the ready status', async t => 
   await f.window.chrome.storage.sync.set({ enabled: true }); await f.flush();
   assert.equal(f.window.__autoNextApi.status(), 'ready');
 });
+
+for (const [label, markup] of [
+  ['split spans with hidden decoy', '<span class="ad"><span>S</span><span style="display:none">x</span><span>pon</span><span style="opacity:0">y</span><span>sored</span></span>'],
+  ['aria-label badge', '<a href="https://www.facebook.com/ads/about" aria-label="Sponsored">Ad</a>'],
+  ['trailing dot Vietnamese label', '<span>Được tài trợ ·</span>'],
+  ['Vietnamese advertisement label', '<span>Quảng cáo</span>']
+]) {
+  test(`sponsored detection skips ${label}`, async t => {
+    const f = await fixture({ settings: { autoNext: false, adSkip: true }, files: ['content.js'], html: `<main><article><a href="/alice">Alice</a>${markup}<video></video></article></main>` }); t.after(f.close);
+    let moves = 0;
+    f.document.addEventListener('keydown', () => { moves++; f.window.history.replaceState({}, '', '/reel/456'); });
+    await f.advance(2000);
+    assert.equal(moves, 1);
+  });
+}
+
+test('hidden visibility or zero-opacity sponsored decoys never trigger a skip', async t => {
+  const f = await fixture({ settings: { autoNext: false, adSkip: true }, files: ['content.js'], html: '<main><article><span style="visibility:hidden">Sponsored</span><span style="opacity:0">Được tài trợ</span><video></video></article></main>' }); t.after(f.close);
+  let moves = 0; f.document.addEventListener('keydown', () => moves++);
+  await f.advance(4000);
+  assert.equal(moves, 0);
+});
+
+test('sponsored skip retries after post-auto-next cooldown and is not blocked by MSE stalled at readyState 4', async t => {
+  const f = await fixture({ settings: { autoNext: true, adSkip: true }, files: ['content.js'] }); t.after(f.close);
+  let moves = 0;
+  f.document.addEventListener('keydown', () => {
+    moves++;
+    if (moves === 1) {
+      f.window.history.replaceState({}, '', '/reel/456');
+      f.document.querySelector('article').insertAdjacentHTML('beforeend', '<span id="ad-label">Sponsored</span>');
+      f.document.querySelector('video').dispatchEvent(new f.window.Event('stalled'));
+    } else {
+      f.document.querySelector('#ad-label')?.remove();
+      f.window.history.replaceState({}, '', '/reel/789');
+    }
+  });
+  const video = f.document.querySelector('video'); video.ended = true; video.currentTime = 10;
+  video.dispatchEvent(new f.window.Event('ended'));
+  await f.advance(400);
+  assert.equal(moves, 1);
+  await f.advance(4000);
+  assert.equal(moves, 2);
+});
+
+test('action holds suppress ad-skip navigation and phantom toasts until released', async t => {
+  const f = await fixture({ settings: { autoNext: false, adSkip: true }, files: ['content.js'], html: '<main><article><span>Sponsored</span><video></video></article></main>' }); t.after(f.close);
+  const toasts = []; f.window.__anToast = msg => toasts.push(msg);
+  let moves = 0; f.document.addEventListener('keydown', () => { moves++; f.window.history.replaceState({}, '', '/reel/456'); });
+  const release = f.window.__autoNextApi.hold('controls');
+  await f.advance(4000);
+  assert.equal(moves, 0);
+  assert.deepEqual(toasts, []);
+  release();
+  await f.advance(2000);
+  assert.equal(moves, 1);
+});
+
+test('exhausted navigation strategies halt per clip instead of looping navigation-failed forever', async t => {
+  const f = await fixture({ settings: { autoNext: true, adSkip: false }, files: ['content.js'] }); t.after(f.close);
+  const video = f.document.querySelector('video'); video.ended = true; video.currentTime = 10;
+  video.dispatchEvent(new f.window.Event('ended'));
+  await f.advance(15000);
+  assert.equal(f.window.__autoNextApi.status(), 'navigation-failed');
+  const firstFailReports = f.messages.filter(m => m.type === 'SN_DIAGNOSTIC_RECORD' && m.event?.code === 'NAVIGATION_FAILED').length;
+  assert.equal(firstFailReports, 1);
+  await f.advance(15000);
+  assert.equal(f.messages.filter(m => m.type === 'SN_DIAGNOSTIC_RECORD' && m.event?.code === 'NAVIGATION_FAILED').length, 1);
+});
+
+test('Vietnamese skip badge for local skip list never says blocked on Facebook', async t => {
+  const f = await fixture({ settings: { autoNext: true, showSkipBadge: true, language: 'vi' }, local: { blockedAuthors: [{ key: 'fb:alice', author: 'alice', platform: 'facebook', ts: 1 }] }, files: ['content.js'] }); t.after(f.close);
+  await f.advance(1500);
+  const host = f.document.querySelector('[data-syrin-badge]');
+  assert.notEqual(host, null);
+  const badgeText = (host.shadowRoot?.textContent || host.textContent || '').toLowerCase();
+  assert.equal(badgeText.includes('danh sách chặn'), false);
+  assert.equal(badgeText.includes('bỏ qua'), true);
+});

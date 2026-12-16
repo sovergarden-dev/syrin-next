@@ -6,9 +6,14 @@ import { spawn, execFile, execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { installObserver } from './live-observer.mjs';
 
-const args = process.argv.slice(2), option = name => args[args.indexOf(name) + 1];
-if (!args.includes('--live') || !args.includes('--profile-root')) throw new Error('Explicit --live and an owned --profile-root are required');
-const root = path.resolve(import.meta.dirname, '..'), profileRoot = fs.realpathSync(option('--profile-root'));
+const args = process.argv.slice(2);
+const option = name => {
+  const index = args.indexOf(name);
+  return index >= 0 && index + 1 < args.length && !args[index + 1].startsWith('--') ? args[index + 1] : null;
+};
+const rawProfileRoot = option('--profile-root');
+if (!args.includes('--live') || !rawProfileRoot) throw new Error('Explicit --live and an owned --profile-root are required');
+const root = path.resolve(import.meta.dirname, '..'), profileRoot = fs.realpathSync(rawProfileRoot);
 if (path.dirname(profileRoot) !== fs.realpathSync(os.tmpdir()) || !/^syrin-next-(soak|live)-[a-zA-Z0-9]+$/.test(path.basename(profileRoot))) throw new Error('Only an explicitly owned temporary test profile is allowed');
 const short = args.includes('--short');
 const audioCheck = args.includes('--audio-check');
@@ -17,7 +22,14 @@ const compare = args.includes('--compare');
 if ([short, adProbe, compare].filter(Boolean).length > 1) throw new Error('Choose only one bounded probe mode');
 const profile = path.join(profileRoot, 'profile');
 if (fs.existsSync(profile) && fs.realpathSync(profile) !== profile) throw new Error('The owned profile must not redirect outside its temporary directory');
-const chromePath = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const chromeCandidates = [
+  process.env.SYRIN_CHROME_PATH,
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Google/Chrome/Application/chrome.exe') : null
+].filter(Boolean);
+const chromePath = chromeCandidates.find(candidate => fs.existsSync(candidate));
+if (!chromePath) throw new Error('Installed Google Chrome executable was not found; set SYRIN_CHROME_PATH');
 const quoted = profile.replaceAll("'", "''").replaceAll('/', '\\');
 const inUse = execFileSync('powershell.exe', ['-NoProfile', '-Command', `@(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'chrome.exe' -and $_.CommandLine -and $_.CommandLine.Replace('/','\\').Contains('${quoted}') }).Count`], { windowsHide: true, timeout: 15000 }).toString().trim();
 if (inUse !== '0') throw new Error('The owned profile is already in use');
@@ -89,9 +101,11 @@ try {
   const extensionId = (await request('load extension', () => browserSession.send('Extensions.loadUnpacked', { path: root }))).id;
   const manager = await context.newPage();
   await manager.goto('chrome://extensions/');
-  const developer = manager.getByRole('button', { name: 'Developer mode', exact: true });
-  if (await developer.getAttribute('aria-pressed') !== 'true') await developer.click();
-  if (await manager.getByRole('button', { name: 'On, extension enabled', exact: true }).getAttribute('aria-pressed') !== 'true') throw new Error('Extension is disabled');
+  const toggle = name => manager.getByRole('switch', { name, exact: true }).or(manager.getByRole('button', { name, exact: true })).first();
+  const isEnabled = async locator => (await locator.getAttribute('aria-checked')) === 'true' || (await locator.getAttribute('aria-pressed')) === 'true';
+  const developer = toggle('Developer mode');
+  if (!await isEnabled(developer)) await developer.click();
+  if (!await isEnabled(toggle('On, extension enabled'))) throw new Error('Extension is disabled');
   control = await context.newPage();
   await control.goto(`chrome-extension://${extensionId}/privacy.html`);
   await request('prepare test settings', () => control.evaluate(() => chrome.storage.sync.set({ enabled: true, autoNext: false, adSkip: true, backgroundPlay: true, skipSeen: false, durFilter: false, introSkip: 0, endOffset: 0, copyrightMutedSkip: false, collectDownloads: false, advancedLibrary: false, hud: true, liteMode: false, playbackRate: 1, language: 'vi' })));
@@ -155,16 +169,20 @@ try {
   metricTimer = setInterval(async () => {
     if (metricsBusy || !running) return;
     metricsBusy = true;
-    const record = { phase: currentPhase, runSeconds: Math.round((performance.now() - started) / 1000) };
-    const probes = await Promise.allSettled([
-      request('browser window state', () => browserSession.send('Browser.getWindowBounds', { windowId }), 5000, false),
-      request('browser process CPU', () => browserSession.send('SystemInfo.getProcessInfo'), 5000, false)
-    ]);
-    record.window = probes[0].status === 'fulfilled' ? probes[0].value.bounds.windowState : 'unverified';
-    record.tabActive = tabActive; record.activationReceivedAt = activationReceivedAt;
-    record.processes = probes[1].status === 'fulfilled' ? probes[1].value.processInfo : null;
-    if (compare && record.processes) record.memory = await processMemory(record.processes);
-    append('browser.jsonl', record); metricsBusy = false;
+    try {
+      const record = { phase: currentPhase, runSeconds: Math.round((performance.now() - started) / 1000) };
+      const probes = await Promise.allSettled([
+        request('browser window state', () => browserSession.send('Browser.getWindowBounds', { windowId }), 5000, false),
+        request('browser process CPU', () => browserSession.send('SystemInfo.getProcessInfo'), 5000, false)
+      ]);
+      record.window = probes[0].status === 'fulfilled' ? probes[0].value.bounds.windowState : 'unverified';
+      record.tabActive = tabActive; record.activationReceivedAt = activationReceivedAt;
+      record.processes = probes[1].status === 'fulfilled' ? probes[1].value.processInfo : null;
+      if (compare && record.processes) record.memory = await processMemory(record.processes);
+      append('browser.jsonl', record);
+    } catch (error) {
+      append('control.jsonl', { label: 'metrics-poll', phase: currentPhase, error: String(error).slice(0, 160), fatal: false });
+    } finally { metricsBusy = false; }
   }, 15000);
   let previous;
   for (const phase of phases) {
@@ -204,7 +222,7 @@ try {
     while (performance.now() < until) {
       if (abort.signal.aborted) throw new Error(failure || 'Control or context failure');
       if (fs.existsSync(path.join(output, 'stop-request'))) throw new Error('Stopped at explicit request');
-      if (Date.now() - lastSampleAt > 90000) throw new Error('No renderer samples for 90 seconds; browser and host receipts retained');
+      if (lastSampleAt ? Date.now() - lastSampleAt > 90000 : performance.now() - started > 90000) throw new Error('No renderer samples for 90 seconds; browser and host receipts retained');
       await delay(1000);
     }
     previous = phase;
@@ -219,11 +237,17 @@ try {
 } finally {
   running = false; abort.abort(); clearInterval(heartbeat); clearInterval(metricTimer);
   progress();
+  if (labelCapture) await labelCapture.catch(() => {});
   if (contextId) await evaluate('(async()=>{window.__syrinWatchProbe?.stop();window.documentPictureInPicture?.window?.close();window.__autoNextApi?.getActiveVideo()?.pause();await chrome.storage.sync.set({enabled:false,backgroundPlay:false});})()', 'stop owned playback', false).catch(() => {});
   if (networkLimited) await request('clear owned network limit', () => pageSession.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }), 5000, false).catch(() => {});
   if (browserSession) await request('close owned browser', () => browserSession.send('Browser.close'), 5000, false).catch(() => {});
   if (browser) await request('detach owned browser', () => browser.close(), 5000, false).catch(() => {});
-  if (child?.exitCode == null) child.kill();
+  if (child?.exitCode == null && child?.pid) {
+    if (process.platform === 'win32') { try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore', timeout: 10000 }); } catch {} }
+    else child.kill();
+  }
+  const activeFile = path.join(root, 'artifacts/live-watch-active.json');
+  try { if (fs.existsSync(activeFile) && JSON.parse(fs.readFileSync(activeFile, 'utf8')).pid === process.pid) fs.rmSync(activeFile, { force: true }); } catch {}
   write('closed.json', { at: new Date().toISOString(), profileRetained: true, failure });
 }
 console.log(JSON.stringify({ output, failure }));

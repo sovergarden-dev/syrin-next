@@ -36,13 +36,6 @@ test.beforeEach(async () => {
 async function openFixture(profilePath) {
   context = await phase('launch fresh Chromium profile', () => chromium.launchPersistentContext(profilePath, { channel: 'chromium', headless, ignoreDefaultArgs: ['--disable-extensions'], viewport: { width: 1280, height: 900 }, args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`] }));
   const manager = context.pages()[0] || await context.newPage();
-  await phase('enable and verify unpacked extension', async () => {
-    await manager.goto('chrome://extensions/');
-    const developerMode = manager.getByRole('switch', { name: 'Developer mode', exact: true });
-    await developerMode.setChecked(true);
-    await expect(developerMode).toBeChecked();
-    await expect(manager.getByRole('switch', { name: 'On, extension enabled', exact: true })).toBeChecked();
-  });
   await manager.goto('about:blank');
   await context.route(/^https?:\/\//, route => {
     const url = new URL(route.request().url());
@@ -59,7 +52,7 @@ async function openFixture(profilePath) {
     extensionId = new URL(worker.url()).host;
     extension = await context.newPage();
     await extension.goto(`chrome-extension://${extensionId}/privacy.html`);
-    await expect.poll(() => extension.evaluate(() => chrome.runtime.sendMessage({ type: 'SN_TAB_ID' }))).toMatchObject({ ok: true });
+    await expect.poll(() => extension.evaluate(() => chrome.runtime.sendMessage({ type: 'SN_TAB_ID' }))).toMatchObject({ ok: true, tabId: expect.any(Number) });
   });
   await phase('verify installation defaults through Chrome storage', async () => {
     await expect.poll(() => extension.evaluate(async () => (await chrome.storage.sync.get('enabled')).enabled)).toBe(true);
@@ -70,12 +63,17 @@ async function openFixture(profilePath) {
 
 async function closeFixture() {
   await phase('request shutdown without depending on worker debugging', async () => {
-      let timer;
-      try {
-        await Promise.race([extension?.evaluate(() => chrome.storage.sync.set({ enabled: false })).catch(() => {}), new Promise(resolve => { timer = setTimeout(resolve, 2000); })]);
-      } finally { clearTimeout(timer); }
+    let timer;
+    try {
+      await Promise.race([extension?.evaluate(() => chrome.storage.sync.set({ enabled: false })).catch(() => {}), new Promise(resolve => { timer = setTimeout(resolve, 2000); })]);
+    } finally { clearTimeout(timer); }
   });
-  await phase('close owned context independently of worker state', () => context?.close());
+  await phase('close owned context independently of worker state', async () => {
+    if (!context) return;
+    await context.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {});
+    await Promise.all(context.pages().map(page => page.close().catch(() => {})));
+    await context.close();
+  });
   context = null; extension = null;
 }
 
@@ -94,7 +92,9 @@ test.afterEach(async ({}, info) => {
     await closeFixture();
   } finally {
     const resolved = path.resolve(scratch || '.');
-    if (scratch && path.dirname(resolved) === path.resolve(tmpdir()) && path.basename(resolved).startsWith('syrin-next-browser-')) await rm(resolved, { recursive: true, force: true });
+    if (scratch && path.dirname(resolved) === path.resolve(tmpdir()) && path.basename(resolved).startsWith('syrin-next-browser-')) {
+      try { await rm(resolved, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {}
+    }
     const timingPath = info.outputPath('phase-timings.json');
     await writeFile(timingPath, JSON.stringify({ headless, phases, unexpectedRequests }, null, 2));
     await info.attach('phase-timings', { path: timingPath, contentType: 'application/json' });
@@ -102,17 +102,20 @@ test.afterEach(async ({}, info) => {
   expect(unexpectedRequests).toEqual([]);
 });
 
-test('settings and popup render the Syrin Next identity in both languages', async () => {
+test('settings and popup render the Syrin Next identity in both languages', async ({}, info) => {
   const identity = await extension.evaluate(() => ({ id: chrome.runtime.id, key: chrome.runtime.getManifest().key || null }));
+  expect(identity.id).toMatch(/^[a-p]{32}$/);
   expect(identity.key).toBe(targetManifest.key || null);
-  expect(identity.key ? identity.id : null).toBe(pinnedId);
+  if (pinnedId) expect(identity.id).toBe(pinnedId);
   const page = context.pages()[0];
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto(`chrome-extension://${extensionId}/options.html`);
+  await expect(page.locator('main > #notice')).toHaveCount(1);
+  await expect(page.locator('header #notice')).toHaveCount(0);
   await expect(page.locator('#language')).toBeVisible();
   await page.locator('#language').selectOption('en');
   await expect(page.getByRole('heading', { name: 'Syrin Next settings' })).toBeVisible();
-  await page.screenshot({ path: 'test-results/settings-en.png', fullPage: true });
+  await page.screenshot({ path: info.outputPath('settings-en.png'), fullPage: true });
   await page.locator('#language').selectOption('vi');
   await expect(page.getByRole('heading', { name: 'Cài đặt Syrin Next' })).toBeVisible();
   await expect(page.locator('#help')).toHaveAttribute('href', 'help.html#vi');
@@ -122,33 +125,43 @@ test('settings and popup render the Syrin Next identity in both languages', asyn
   await page.getByRole('link', { name: 'Nâng cao', exact: true }).click();
   await expect(page.locator('#holdFast')).toBeVisible();
   await page.locator('#advanced > summary').click();
-  await page.screenshot({ path: 'test-results/settings-vi.png', fullPage: true });
+  await page.screenshot({ path: info.outputPath('settings-vi.png'), fullPage: true });
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
   await page.setViewportSize({ width: 380, height: 600 });
   await expect(page.getByRole('heading', { name: 'Syrin Next', exact: true })).toBeVisible();
   await expect(page.locator('#autoNext')).toBeChecked();
   expect(await page.locator('body').evaluate(body => body.getBoundingClientRect().height)).toBeLessThanOrEqual(600);
-  await page.screenshot({ path: 'test-results/popup-vi.png' });
+  await page.screenshot({ path: info.outputPath('popup-vi.png') });
   expect(errors).toEqual([]);
   await page.close();
 });
 
-test('the on-video toolbar opens the native profile confirmation and records only confirmed blocks', async () => {
+test('the on-video toolbar opens the native profile confirmation and records only confirmed blocks', async ({}, info) => {
   test.setTimeout(90000);
   await extension.evaluate(() => chrome.storage.sync.set({ autoNext: false, adSkip: false }));
   const page = context.pages()[0]; const errors = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto('https://www.facebook.com/reel/123');
   const block = page.locator('[data-act="block"]');
   await expect(block).toBeVisible();
-  await page.screenshot({ path: 'test-results/hud.png' });
+  await expect(page.locator('[data-act="toggle"] .toggle-label')).toHaveText('Tự lướt');
+  const more = page.locator('[data-act="more"]');
+  await more.click();
+  await expect(page.locator('[data-act="vol-down"]')).toBeVisible();
+  await expect(page.locator('[data-act="vol-up"]')).toBeVisible();
+  await expect(page.locator('[data-act="vol"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#syrin-more')).toBeHidden();
+  await expect(more).toBeFocused();
+  await page.screenshot({ path: info.outputPath('hud.png') });
   const [cancelledProfile] = await phase('open cancellable native profile tab', () => Promise.all([context.waitForEvent('page', { timeout: 20000 }), block.click()]));
   await expect(cancelledProfile).toHaveURL('https://www.facebook.com/alice/');
   await expect(cancelledProfile.locator('body')).toContainText('Chặn Alice?');
   await expect(cancelledProfile.locator('body')).not.toHaveAttribute('data-blocked');
-  await cancelledProfile.screenshot({ path: 'test-results/block-confirmation.png' });
+  await cancelledProfile.screenshot({ path: info.outputPath('block-confirmation.png') });
   const cancelledTabId = await extension.evaluate(async () => (await chrome.tabs.query({ url: 'https://www.facebook.com/alice/' }))[0].id);
   await cancelledProfile.getByRole('button', { name: 'Hủy', exact: true }).click();
   await expect.poll(() => extension.evaluate(async id => chrome.tabs.get(id).then(() => false, () => true), cancelledTabId)).toBe(true);
+  await expect(page.locator('[data-syrin-toast] .sn-toast')).toContainText('Đã hủy thao tác chặn.');
   await expect(block).toBeFocused();
   expect(await extension.evaluate(async () => (await chrome.storage.local.get({ fbBlockHistory: [] })).fbBlockHistory.length)).toBe(0);
   const [confirmedProfile] = await phase('open confirmed native profile tab', () => Promise.all([context.waitForEvent('page', { timeout: 20000 }), block.click()]));
@@ -232,7 +245,7 @@ test('real Chrome storage preserves legacy records and accepts chunked long-ID s
   expect(Math.max(...result.chunks)).toBeLessThanOrEqual(8192);
 });
 
-test('a full backup moves to a fresh profile only after preview confirmation and retains recovery data', async () => {
+test('a full backup moves to a fresh profile only after preview confirmation and retains recovery data', async ({}, info) => {
   test.setTimeout(90000);
   await extension.evaluate(async () => {
     await chrome.storage.sync.set({ autoNext: false, endOffset: 1.5, language: 'vi' });
@@ -258,7 +271,7 @@ test('a full backup moves to a fresh profile only after preview confirmation and
   await expect(target.locator('#cancel-restore')).toBeFocused();
   expect(await extension.evaluate(async () => (await chrome.storage.sync.get('autoNext')).autoNext)).toBe(true);
   await target.locator('#language').selectOption('en');
-  await expect(target.locator('#restore-summary')).toContainText('1 favorites');
+  await expect(target.locator('#restore-summary')).toContainText(/1 favorite\b/);
   await expect(target.locator('#restore-preview')).toBeVisible();
   await target.locator('#language').selectOption('vi');
   await expect(target.locator('#restore-summary')).toContainText('1 yêu thích');
@@ -271,7 +284,7 @@ test('a full backup moves to a fresh profile only after preview confirmation and
   await target.locator('#import-file').setInputFiles(backupPath);
   await expect(target.locator('#restore-preview')).toBeVisible();
   await expect(target.locator('#notice')).toHaveText('');
-  await target.screenshot({ path: 'test-results/restore-preview-vi.png', fullPage: true });
+  await target.screenshot({ path: info.outputPath('restore-preview-vi.png'), fullPage: true });
   await target.locator('#apply-restore').click();
   await expect(target.locator('#notice')).toContainText('Đã khôi phục');
   const restored = await extension.evaluate(async () => ({ sync: await chrome.storage.sync.get(['autoNext', 'endOffset']), local: await chrome.storage.local.get(['favorites', 'userVolume', 'fbBlockHistory', 'fbImportedBlockHistory']) }));
@@ -293,11 +306,12 @@ test('a full backup moves to a fresh profile only after preview confirmation and
   expect(recovery.collections.favorites.map(item => item.id)).toEqual(['fb:456']);
 });
 
-test('local cleanup exports before deletion, preserves confirmed blocks and protects incomplete restores', async () => {
+test('local cleanup exports before deletion, preserves confirmed blocks and protects incomplete restores', async ({}, info) => {
   await extension.evaluate(() => chrome.storage.local.set({
     fbImportedBlockHistory: [{ operationId: 'imported', key: 'alice', profile: 'https://www.facebook.com/alice', name: 'Alice', at: 20, account: '1000', imported: true, verified: false }],
     fbBlockHistory: [{ operationId: 'confirmed', key: 'bob', profile: 'https://www.facebook.com/bob', name: 'Bob', at: 10, account: '1000', verified: true }],
     favorites: [{ id: 'fb:123', page: 'https://www.facebook.com/reel/123', title: 'Keep', ts: 1 }],
+    seenIds: ['fb:123'], dlDone: { 'fb:123': 10 },
     syrinRestoreRecovery: { kind: 'full-backup', settings: { enabled: true } }
   }));
   const page = context.pages()[0];
@@ -335,22 +349,32 @@ test('local cleanup exports before deletion, preserves confirmed blocks and prot
   await extension.evaluate(() => chrome.storage.local.set({ syrinRestorePending: { kind: 'full-backup' } }));
   await expect(page.locator('#delete-retained')).toBeDisabled();
   await expect(page.locator('#cleanup-summary')).toContainText('Hoàn tất hoặc dừng');
+  await page.locator('#clear-seen').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('dialog').locator('button.danger, button').last().click();
+  await expect.poll(() => extension.evaluate(() => chrome.storage.local.get(['seenIds', 'dlDone']))).toEqual({ seenIds: [], dlDone: {} });
   await page.locator('#language').selectOption('en');
   await expect(page.locator('#cleanup-summary')).toContainText('Complete or cancel');
-  await page.screenshot({ path: 'test-results/local-cleanup-en.png', fullPage: true });
+  await page.screenshot({ path: info.outputPath('local-cleanup-en.png'), fullPage: true });
 });
 
 test('private library editing, reordering and playback stay in the extension page', async () => {
   await extension.evaluate(async () => {
-    await chrome.storage.sync.set({ advancedLibrary: true, autoNext: false, adSkip: false });
+    await chrome.storage.sync.set({ advancedLibrary: false, autoNext: false, adSkip: false });
     await chrome.storage.local.set({ favorites: [{ id: 'fb:123', page: 'https://www.facebook.com/reel/123', title: 'First favorite' }, { id: 'fb:456', page: 'https://www.facebook.com/reel/456', title: 'Second favorite' }] });
   });
   const options = context.pages()[0];
   await options.goto(`chrome-extension://${extensionId}/options.html#library`);
   const favorite = options.locator('[data-favorite-id="fb:123"]');
-  options.once('dialog', dialog => dialog.accept('Private library note'));
   await favorite.getByRole('button', { name: 'Ghi chú', exact: true }).click();
+  const noteDialog = options.getByRole('dialog');
+  await expect(noteDialog).toBeVisible();
+  await noteDialog.locator('input, textarea').first().fill('Private library note');
+  await noteDialog.locator('button').last().click();
   await expect(favorite).toContainText('Private library note');
+  await extension.evaluate(() => chrome.storage.sync.set({ advancedLibrary: true }));
+  await options.reload();
+  await expect(favorite.getByRole('button', { name: 'Lên', exact: true })).toBeVisible();
   await favorite.getByRole('button', { name: 'Lên', exact: true }).click();
   await expect(options.locator('#favorite-list .item').first()).toHaveAttribute('data-favorite-id', 'fb:123');
   const reel = await context.newPage(); await reel.goto('https://www.facebook.com/reel/123');

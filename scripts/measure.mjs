@@ -1,14 +1,30 @@
 import { chromium } from 'playwright';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
-const baseline = execFileSync('git', ['show', 'c080527:content.js'], { encoding: 'utf8' });
+const args = process.argv.slice(2);
+const option = name => {
+  const index = args.indexOf(name);
+  return index >= 0 && index + 1 < args.length && !args[index + 1].startsWith('--') ? args[index + 1] : null;
+};
+const baselineRef = option('--baseline') || 'c080527';
+const outPath = path.resolve(option('--out') || path.join(tmpdir(), 'syrin-next-performance.json'));
+
+let baseline = null;
+try { baseline = execFileSync('git', ['show', `${baselineRef}:content.js`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); }
+catch { baseline = null; }
 const current = await readFile('content.js', 'utf8');
 const shared = await readFile('shared.js', 'utf8');
+const targets = [
+  ...(baseline ? [[`Baseline ${baselineRef} core`, baseline, baseline.includes('SyrinNext')]] : []),
+  ['Syrin Next working core', current, true]
+];
 const browser = await chromium.launch({ channel: 'chromium', headless: true });
 const results = [];
 try {
-  for (const [name, source] of [['Auto Next c080527 core', baseline], ['Syrin Next working core', current]]) {
+  for (const [name, source, needsShared] of targets) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: '<main><article><video style="width:400px;height:600px"></video></article></main>' }));
     await page.goto('https://www.facebook.com/reel/123');
@@ -27,7 +43,8 @@ try {
         prototype[method] = function (...args) { window.metrics[key]++; return original.apply(this, args); };
       }
     });
-    await page.addScriptTag({ content: shared }); await page.addScriptTag({ content: source });
+    if (needsShared) await page.addScriptTag({ content: shared });
+    await page.addScriptTag({ content: source });
     const session = await page.context().newCDPSession(page); await session.send('Performance.enable');
     await page.waitForTimeout(1000);
     await page.evaluate(() => { for (const key of Object.keys(window.metrics)) window.metrics[key] = 0; });
@@ -41,7 +58,7 @@ try {
     await page.close();
   }
 } finally { await browser.close(); }
-const report = { scope: 'Core script in a controlled Chromium page; simulated progressing media, mocked Chrome APIs, no network or real account.', results };
-await mkdir('artifacts', { recursive: true });
-await writeFile('artifacts/performance.json', JSON.stringify(report, null, 2));
+const report = { scope: 'Core script in a controlled Chromium page; simulated progressing media, mocked Chrome APIs, no network or real account.', baselineRef: baseline ? baselineRef : null, outputPath: outPath, results };
+await mkdir(path.dirname(outPath), { recursive: true });
+await writeFile(outPath, JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));
