@@ -19,9 +19,21 @@
     youtube: { name: 'YouTube Shorts', hosts: ['www.youtube.com', 'm.youtube.com'], path: /^\/shorts(?:\/|$)/i },
     x: { name: 'X Videos', hosts: ['x.com', 'twitter.com'], path: /^\/(?:i\/videos|[^/]+\/status)(?:\/|$)/i }
   });
+  const encoder = new TextEncoder();
+  const reservedFacebookPaths = new Set(['reel', 'reels', 'watch', 'settings', 'groups', 'events', 'marketplace', 'share', 'sharer.php', 'help', 'home.php', 'login', 'photo', 'photos', 'stories', 'gaming', 'friends', 'notifications', 'messages', 'people']);
+  function clipText(value, max) {
+    return [...String(value ?? '')].slice(0, max).join('');
+  }
+  function safeHttpsUrl(raw, base) {
+    if (typeof raw !== 'string' || !raw.trim()) return null;
+    try {
+      const url = base ? new URL(raw, base) : new URL(raw);
+      return url.protocol === 'https:' && !url.username && !url.password && !url.port ? url : null;
+    } catch { return null; }
+  }
   function siteOf(raw) {
-    try { const url = new URL(raw); return url.protocol === 'https:' ? Object.keys(platforms).find(site => platforms[site].hosts.includes(url.hostname)) || null : null; }
-    catch { return null; }
+    const url = safeHttpsUrl(raw);
+    return url ? Object.keys(platforms).find(site => platforms[site].hosts.includes(url.hostname)) || null : null;
   }
   function relevant(raw) { const site = siteOf(raw); return !!site && platforms[site].path.test(new URL(raw).pathname); }
   function enabledOnSite(settings, site) { return !!(settings.enabled && site && settings[site] !== false); }
@@ -48,25 +60,39 @@
   function language(settings = {}) { return ['en', 'vi'].includes(settings.language) ? settings.language : (globalThis.navigator?.language || 'en').startsWith('vi') ? 'vi' : 'en'; }
   function text(settings, vi, en) { return language(settings) === 'vi' ? vi : en; }
   function facebookProfile(raw) {
-    try {
-      const url = new URL(raw, 'https://www.facebook.com');
-      if (!/^(www\.|m\.)?facebook\.com$/.test(url.hostname) || url.protocol !== 'https:') return null;
-      if (url.pathname === '/profile.php') {
-        const id = url.searchParams.get('id');
-        return /^\d+$/.test(id || '') ? { key: `id:${id}`, url: `https://www.facebook.com/profile.php?id=${id}` } : null;
-      }
-      const parts = url.pathname.split('/').filter(Boolean);
-      const reserved = ['reel', 'reels', 'watch', 'settings', 'groups', 'events', 'marketplace', 'share', 'sharer.php', 'help', 'home.php', 'login', 'photo', 'photos', 'stories', 'gaming', 'friends', 'notifications', 'messages'];
-      if (parts.length !== 1 || reserved.includes(parts[0].toLowerCase()) || !/^[a-z0-9.]+$/i.test(parts[0])) return null;
-      if (/^\d+$/.test(parts[0])) return { key: `id:${parts[0]}`, url: `https://www.facebook.com/profile.php?id=${parts[0]}` };
-      return { key: parts[0].toLowerCase(), url: `https://www.facebook.com/${parts[0]}` };
-    } catch { return null; }
+    const url = safeHttpsUrl(raw, 'https://www.facebook.com');
+    if (!url || !/^(www\.|m\.)?facebook\.com$/.test(url.hostname)) return null;
+    if (url.pathname === '/profile.php') {
+      const id = url.searchParams.get('id');
+      return /^\d+$/.test(id || '') ? { key: `id:${id}`, url: `https://www.facebook.com/profile.php?id=${id}` } : null;
+    }
+    const parts = url.pathname.split('/').filter(Boolean);
+    if (parts.length === 3 && parts[0].toLowerCase() === 'people' && /^\d+$/.test(parts[2])) {
+      return { key: `id:${parts[2]}`, url: `https://www.facebook.com/profile.php?id=${parts[2]}` };
+    }
+    const isProfilePath = parts.length === 1 || (parts.length >= 2 && parts[1].toLowerCase() === 'reels');
+    if (!isProfilePath || reservedFacebookPaths.has(parts[0].toLowerCase()) || !/^[a-z0-9._-]+$/i.test(parts[0]) || /^\.+$/.test(parts[0])) return null;
+    if (/^\d+$/.test(parts[0])) return { key: `id:${parts[0]}`, url: `https://www.facebook.com/profile.php?id=${parts[0]}` };
+    return { key: parts[0].toLowerCase(), url: `https://www.facebook.com/${parts[0]}` };
   }
   function cleanPage(raw) {
-    try { const url = new URL(raw); if (!siteOf(raw)) return null; const profileId = url.pathname === '/profile.php' ? url.searchParams.get('id') : null; url.search = ''; if (/^\d+$/.test(profileId || '')) url.searchParams.set('id', profileId); url.hash = ''; return url.href; }
-    catch { return null; }
+    const url = safeHttpsUrl(raw);
+    if (!url || !siteOf(url.href)) return null;
+    const profileId = url.pathname === '/profile.php' ? url.searchParams.get('id') : null;
+    url.search = '';
+    if (/^\d+$/.test(profileId || '')) url.searchParams.set('id', profileId);
+    url.hash = '';
+    return url.href;
   }
-  function bytes(key, value) { return new TextEncoder().encode(key + JSON.stringify(value)).length; }
+  function normalizePageUrl(raw) {
+    const cleaned = cleanPage(raw);
+    if (!cleaned) return null;
+    const url = new URL(cleaned);
+    if (url.hostname === 'facebook.com') url.hostname = 'www.facebook.com';
+    if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\/+$/, '');
+    return url.href;
+  }
+  function bytes(key, value) { return encoder.encode(key + JSON.stringify(value)).length; }
   function serialize() {
     let pending = Promise.resolve();
     return task => { const result = pending.then(task, task); pending = result.catch(() => {}); return result; };
@@ -87,5 +113,5 @@
   }
   const origins = site => (platforms[site]?.hosts || []).map(host => `https://${host}/*`);
   const scripts = ['shared.js', 'ui.js', 'content.js', 'facebook.js', 'media.js', 'features.js'];
-  globalThis.SyrinNext = Object.freeze({ defaults, settingRanges, backupLimit, retainedData, diagnosticEvent, report, platforms, siteOf, relevant, enabled, enabledOnSite, typing, click, language, text, facebookProfile, cleanPage, bytes, serialize, origins, scripts });
+  globalThis.SyrinNext = Object.freeze({ defaults, settingRanges, backupLimit, retainedData, diagnosticEvent, report, platforms, clipText, siteOf, relevant, enabled, enabledOnSite, typing, click, language, text, facebookProfile, cleanPage, normalizePageUrl, bytes, serialize, origins, scripts });
 })();
