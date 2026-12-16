@@ -4,11 +4,11 @@
 
 Facebook-first Chrome extension for continuous Facebook Reels playback, scoped sponsored-Reel skipping and target-confirmed native author blocking, with optional Picture-in-Picture, background playback, exact-source downloads and local library tools.
 
-**Development build on top of Auto Next 3.20.0.** Live Facebook testing covers native blocking, Document PiP, background playback, video downloads and a 60-minute soak with measured limits recorded in [syrin-next-verification.md](docs/research/syrin-next-verification.md). Live sponsored-Reel skipping and remaining publication checks are tracked in [beta-verification.md](docs/plan/beta-verification.md). Repository: [sovergarden-dev/syrin-next](https://github.com/sovergarden-dev/syrin-next).
+**Syrin Next 4.0.0** (rebuilt from the Auto Next 3.20.0 baseline). Live Facebook testing covers native blocking, Document PiP, background playback, video downloads and a 60-minute soak (`3,607s`, `5,433 ms` max in-phase sample gap, 4 slow-network buffering recoveries) with measured limits recorded in [syrin-next-verification.md](docs/research/syrin-next-verification.md). On 2026-12-16 the owner dropped the 3-5 tester gate to prepare the official `4.0.0` Store-ready package; live sponsored-Reel skipping (`NOT_VERIFIED`), physical speaker output, alternate layouts/platforms and deferred Google Sync remain tracked in [beta-verification.md](docs/plan/beta-verification.md). Repository: [sovergarden-dev/syrin-next](https://github.com/sovergarden-dev/syrin-next).
 
 ## Installation and Usage
 
-1. Load the source checkout, or extract `SyrinNext_3.20.0-beta.zip` into a dedicated folder. If migrating from an earlier unpacked build, follow [the installation and data-transfer guide](docs/ref/beta-install.md#english) first.
+1. Extract `SyrinNext_4.0.0.zip` (or load the source checkout) into a dedicated folder. If migrating from an earlier unpacked build or development beta, follow [the installation and data-transfer guide](docs/ref/beta-install.md#english) first.
 2. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select the folder directly containing `manifest.json`.
 3. Open Facebook Reels. The on-video toolbar provides auto-next, next clip, Picture-in-Picture, native Facebook blocking and a tools menu.
 4. Open the popup to toggle playback or pause auto-next for 15 minutes. Open **Settings & library** for detailed options, optional platform permissions, backup/restore tools and download status.
@@ -38,7 +38,7 @@ Transfer completion does not claim independent frame-by-frame or audio verificat
 
 For an existing unpacked installation, **replace files inside the same folder and click Reload** to preserve its extension identity. Changing folders or reinstalling can assign a new ID; export a full backup first.
 
-The development beta ZIP uses a pinned unpacked public key separate from an unkeyed source checkout. See [beta-install.md](docs/ref/beta-install.md#english) to preserve existing settings, library data and history.
+The official `SyrinNext_4.0.0.zip` release package is unkeyed so Chrome Web Store can assign its Store identity on upload; only development builds inject a separate pinned unpacked beta key. See [beta-install.md](docs/ref/beta-install.md#english) to preserve existing settings, library data and history across installations.
 
 Syrin Next retains a local pre-upgrade recovery copy and merges offline collection edits per item using logical revisions and deletion markers. Only complete snapshots are applied; if Chrome Sync capacity is exceeded or a write fails, local data stays intact and Settings reports local-only status. Saving to Chrome Sync does not prove delivery to another device.
 
@@ -61,7 +61,7 @@ npm run package:test-kit
 
 `check` validates ES2023 syntax for runtime and tooling scripts, `manifest.json`, `_locales`, `ui.js` i18n keys and local HTML links (including `#` fragments). Unit tests exercise runtime modules in isolated DOMs. Browser tests load the extension into isolated Chromium profiles with network-blocked Facebook fixtures and verify UI, native blocking, background playback and Document PiP without using a live Facebook account.
 
-Packages in `dist/` are deterministic (fixed timestamps, LF-normalized) and include only runtime files and root user documentation (`README.md`, `PRIVACY.md`, `LICENSE`, `help.html`, `privacy.html`), excluding internal `docs/*` records, dev dependencies and browser profiles.
+Packages in `dist/` are deterministic (fixed timestamps, LF-normalized) and include only runtime files and root user documentation (`README.md`, `README.vi.md`, `PRIVACY.md`, `LICENSE`, `help.html`, `privacy.html`), excluding internal `docs/*` records, dev dependencies and browser profiles.
 
 Measure core navigation overhead on the Chromium fixture against the baseline commit (`c080527` required in local history):
 

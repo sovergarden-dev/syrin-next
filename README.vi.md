@@ -4,11 +4,11 @@
 
 Tiện ích Chrome ưu tiên Facebook Reels để xem liên tục, bỏ qua Reel được tài trợ và chủ động chặn tác giả ngay trên Facebook, kèm các công cụ tùy chọn như Phát nổi (PiP), phát nền, tải đúng nguồn clip và thư viện cục bộ.
 
-**Bản phát triển trên nền Auto Next 3.20.0.** Đã có kiểm thử Facebook thật cho luồng chặn, PiP, phát nền, tải video và phiên xem 60 phút với các giới hạn đo được ghi rõ trong [syrin-next-verification.md](docs/research/syrin-next-verification.md). Các hạng mục còn mở được theo dõi tại [beta-verification.md](docs/plan/beta-verification.md). Repo: [sovergarden-dev/syrin-next](https://github.com/sovergarden-dev/syrin-next).
+**Syrin Next 4.0.0** (xây dựng lại từ nền Auto Next 3.20.0). Đã có kiểm thử Facebook thật cho luồng chặn, Document PiP, phát nền, tải video và phiên xem liên tục 60 phút (`3.607s`, khoảng cách lấy mẫu tối đa `5.433 ms`, 4 lần tự phục hồi khi mạng chậm) với các giới hạn đo được ghi rõ trong [syrin-next-verification.md](docs/research/syrin-next-verification.md). Ngày 2026-12-16, chủ dự án quyết định bỏ cổng thử nhóm 3-5 người để chuẩn bị gói phát hành `4.0.0`; nhận diện quảng cáo thật (`NOT_VERIFIED`), âm thanh loa vật lý, bố cục/nền tảng khác và Google Sync (đã hoãn) vẫn được theo dõi tại [beta-verification.md](docs/plan/beta-verification.md). Repo: [sovergarden-dev/syrin-next](https://github.com/sovergarden-dev/syrin-next).
 
 ## Sử dụng
 
-1. Tải mã nguồn, hoặc giải nén gói `SyrinNext_3.20.0-beta.zip` vào thư mục riêng. Nếu đang dùng bản cũ, làm theo [hướng dẫn chuyển dữ liệu](docs/ref/beta-install.md) trước.
+1. Giải nén gói `SyrinNext_4.0.0.zip` (hoặc tải mã nguồn) vào thư mục riêng. Nếu đang chuyển từ bản unpacked cũ hoặc bản beta phát triển, làm theo [hướng dẫn chuyển dữ liệu](docs/ref/beta-install.md) trước.
 2. Mở `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** và chọn thư mục chứa trực tiếp `manifest.json`.
 3. Mở Facebook Reels. Thanh điều khiển chính có tự lướt, clip kế tiếp, PiP, chặn trên Facebook và menu công cụ.
 4. Mở popup để bật/tắt nhanh hoặc tạm ngừng tự lướt 15 phút. Trang **Cài đặt & thư viện** chứa cấu hình chi tiết, quyền nền tảng tùy chọn, sao lưu/khôi phục dữ liệu và trạng thái tải.
@@ -38,7 +38,7 @@ Việc tải hoàn tất không đồng nghĩa tiện ích đã kiểm chứng �
 
 Với bản unpacked đang dùng, **thay nội dung trong cùng thư mục rồi bấm Reload** để giữ định danh tiện ích. Đổi thư mục hoặc gỡ rồi cài lại có thể tạo định danh mới; hãy xuất bản sao đầy đủ trước khi làm vậy.
 
-Gói beta có định danh cố định riêng, không dùng nó để ghi đè thư mục bản nguồn chưa có key. Xem [hướng dẫn cài đặt và chuyển dữ liệu](docs/ref/beta-install.md) để giữ lại thư viện, cài đặt và nhật ký cũ.
+Gói phát hành chính thức `SyrinNext_4.0.0.zip` không chèn khóa cố định để Chrome Web Store cấp định danh chính thức khi tải lên; chỉ các bản phát triển mới chèn khóa beta unpacked riêng. Xem [hướng dẫn cài đặt và chuyển dữ liệu](docs/ref/beta-install.md) để giữ lại thư viện, cài đặt và nhật ký khi chuyển bản cài.
 
 Syrin Next giữ dữ liệu cũ và tạo bản sao nâng cấp cục bộ. Thư viện ghi tuần tự và gộp thay đổi theo từng mục với dấu xóa để bản cũ không khôi phục mục đã bỏ. Chỉ áp dụng bản dữ liệu đã nhận đủ; nếu vượt dung lượng hoặc ghi đồng bộ thất bại, dữ liệu vẫn ở máy và Cài đặt hiển thị trạng thái đó. Lưu vào Chrome Sync chưa bảo đảm máy khác đã nhận được dữ liệu.
 
@@ -61,7 +61,7 @@ npm run package:test-kit
 
 `check` kiểm tra cú pháp ES2023 cho script runtime và tooling, manifest, `_locales`, khóa giao diện `ui.js` và liên kết file cục bộ (kể cả liên kết có `#`). Unit tests chạy các script sản phẩm trong DOM cô lập. Browser tests nạp extension vào Chromium với profile tạm và trang kiểm thử không kết nối mạng Facebook thật.
 
-Gói cài extension trong `dist/` được đóng gói tái lập (timestamp cố định, chuẩn hóa xuống dòng LF) và chỉ chứa các file runtime cùng tài liệu người dùng ở thư mục gốc (`README.md`, `PRIVACY.md`, `LICENSE`, `help.html`, `privacy.html`), không có tài liệu nghiên cứu nội bộ, dependency phát triển hay profile trình duyệt.
+Gói cài extension trong `dist/` được đóng gói tái lập (timestamp cố định, chuẩn hóa xuống dòng LF) và chỉ chứa các file runtime cùng tài liệu người dùng ở thư mục gốc (`README.md`, `README.vi.md`, `PRIVACY.md`, `LICENSE`, `help.html`, `privacy.html`), không có tài liệu nghiên cứu nội bộ, dependency phát triển hay profile trình duyệt.
 
 Đo lõi điều hướng trên fixture Chromium, so với baseline (`c080527` cần có trong lịch sử local):
 

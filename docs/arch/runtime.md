@@ -1,6 +1,6 @@
 # Runtime and persistence
 
-> updated 2026-12-16 · 3.20.0
+> updated 2026-12-16 · 4.0.0
 
 Product scope: [Facebook-first viewing and control](../biz/product.md).
 
@@ -50,7 +50,7 @@ Remote URL subscriptions have no runtime entry point. Existing lists and legacy 
 
 ## Distribution identity
 
-The source manifest stays unkeyed for the existing developer checkout. The packager (`scripts/package.py`) produces deterministic LF-normalized ZIP archives (`1980-01-01 00:00:00`) containing only runtime files and root user docs (`README.md`, `PRIVACY.md`, `LICENSE`, `help.html`, `privacy.html`), excluding internal `docs/*` records. It adds the public key from `scripts/beta-public-key.pem` only to development beta artifacts, leaving the source installation unchanged. `scripts/package-test-kit.py` bundles the verified archive with bilingual tester guides, `beta-install.md`, `feedback.md`, `BUILD.txt` and `SHA256SUMS.txt`. The beta key fixes unpacked identity across directories and is not a signing credential or a reserved Chrome Web Store item. See the [beta transfer procedure](../ref/beta-install.md).
+The source manifest stays unkeyed for the developer checkout and official releases. The packager (`scripts/package.py`) produces deterministic LF-normalized ZIP archives (`1980-01-01 00:00:00`) containing only runtime files and root user docs (`README.md`, `README.vi.md`, `PRIVACY.md`, `LICENSE`, `help.html`, `privacy.html`), excluding internal `docs/*` records. For official release manifests without a `development` `version_name` (such as `4.0.0`), it builds an unkeyed Store-ready `SyrinNext_<version>.zip`; it injects the public key from `scripts/beta-public-key.pem` and `-beta` suffix only into development builds, leaving the source installation unchanged. `scripts/package-test-kit.py` bundles the verified archive with bilingual tester guides, `beta-install.md`, `feedback.md`, `BUILD.txt` and `SHA256SUMS.txt`. The beta key fixes unpacked identity across directories and is not a signing credential or a reserved Chrome Web Store item. See the [beta transfer procedure](../ref/beta-install.md).
 
 ## Storage migration exception
 

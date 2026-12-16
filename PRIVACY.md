@@ -1,6 +1,6 @@
 # Syrin Next privacy
 
-Updated 2026-12-16. This describes the current development build, not a published Chrome Web Store listing.
+Updated 2026-12-16 · Syrin Next 4.0.0. No Chrome Web Store listing is published yet.
 
 Syrin Next has no developer-operated backend, analytics service, advertising service or remote executable code. It processes the supported page in your browser to identify its active video, author and navigation controls. A Facebook block is an action on Facebook and is performed only after the target-specific confirmation.
 

@@ -73,7 +73,8 @@ try {
     assets.push({ file: path.relative(root, file).replaceAll('\\', '/'), width, height, sha256: createHash('sha256').update(bytes).digest('hex') });
   }
   await mkdir(path.join(root, 'artifacts'), { recursive: true });
-  await writeFile(path.join(root, 'artifacts/store-capture.json'), JSON.stringify({ at: new Date().toISOString(), browser: context.browser().version(), extensionPath, manifest: JSON.parse(await readFile(path.join(extensionPath, 'manifest.json'), 'utf8')).version_name, syntheticRecords: true, liveAccountUsed: false, assets }, null, 2) + '\n');
+  const captureManifest = JSON.parse(await readFile(path.join(extensionPath, 'manifest.json'), 'utf8'));
+  await writeFile(path.join(root, 'artifacts/store-capture.json'), JSON.stringify({ at: new Date().toISOString(), browser: context.browser().version(), extensionPath, manifest: captureManifest.version_name || captureManifest.version, syntheticRecords: true, liveAccountUsed: false, assets }, null, 2) + '\n');
   console.log(`Captured ${assets.length} actual UI screenshots at 1280 x 800; no live account used.`);
 } finally {
   if (context) {

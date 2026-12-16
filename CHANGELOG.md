@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [4.0.0] - 2026-12-16
 
 ### Added
 
@@ -18,7 +18,8 @@
 ### Changed
 
 - Consolidate the legacy backup export into retained-data management and expose favorite notes without requiring advanced library tools.
-- Package only runtime files and root user documentation in deterministic LF-normalized extension ZIPs while keeping tester guides in the test-kit archive.
+- Package only runtime files and root user documentation (`README.md`, `README.vi.md`, `PRIVACY.md`, `LICENSE`, `help.html`, `privacy.html`) in deterministic LF-normalized extension ZIPs while keeping tester guides in the test-kit archive.
+- Sync `origin/main` PRs #1-#5 and adopt the English `README.md` + Vietnamese `README.vi.md` split for Syrin Next 4.0.0, removing dead legacy unblock test and v3.20.0 popup screenshot artifacts.
 - Rename the project and repository to Syrin Next, retaining internal compatibility identifiers and existing stored collections.
 - Prioritize Facebook, request other-platform/download permissions on demand and keep advanced library tools optional.
 - Move private notes, folders and library management out of website overlays into the extension page.
@@ -48,7 +49,7 @@
 - Fix Vietnamese skip-list badge copy so skipped authors are never labeled as Facebook blocks, and distinguish verified Facebook block history with a dedicated Confirmed badge.
 - Fix HUD vertical edge docking (`.vertical`/`.edge-left`/`.edge-right`), toggle label wrapping, split keyboard-accessible volume buttons, Escape focus restoration, Shadow DOM toast/skip-badge isolation and `hud.css` `color-scheme` preservation.
 - Fix Options sticky notice placement outside `<header>`, confirmation dialogs for destructive clear actions, live snooze status, localized page title/navigation labels, pluralization, `SyrinUI.confirm` `aria-describedby` and `library.js` reorder/source-tab race guards.
-- Fix `scripts/package-test-kit.py` missing-key crash on release manifests and non-reproducible ZIP timestamps/CRLF differences across operating systems.
+- Fix `scripts/package-test-kit.py` missing-key crash on release manifests, `scripts/capture-store.mjs` fallback to `manifest.version` when `version_name` is absent, and non-reproducible ZIP timestamps/CRLF differences across operating systems.
 - Keep PiP pause/resume and track changes synchronized with its source, release ended-source copies, and wait for the first frame without repeatedly replacing a live capture.
 - Clone an existing MediaStream for PiP so closing or replacing its capture cannot stop the source video.
 - Serialize activity-log clearing with diagnostic writes so old events cannot reappear after clearing.

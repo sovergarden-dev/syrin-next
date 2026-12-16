@@ -1,6 +1,6 @@
 # Syrin Next
 
-> updated 2026-11-14 · 3.20.0
+> updated 2026-12-16 · 4.0.0
 
 Syrin Next is a public Chrome extension for desktop Facebook Reels viewers who want continuous playback and direct control over unwanted authors. The first supported experience is Facebook Reels; other existing platform adapters remain experimental pending live verification.
 
@@ -12,6 +12,6 @@ Public distribution is the intended direction. No pricing or billing change is p
 
 Data stays in extension storage except for Chrome Sync when enabled and requested video downloads. Remote URL subscriptions are retired from the beta; imported lists remain available. Diagnostics must redact viewing URLs and author identities by default.
 
-The owner selected MIT licensing on 2026-11-14. The first beta remains focused on Facebook; other adapters and advanced library tools stay opt-in. The development ZIP has a separate pinned identity so the existing source checkout can retain its installation and data. There is no Chrome Web Store item yet.
+The owner selected MIT licensing on 2026-11-14. Syrin Next 4.0.0 remains focused on Facebook; other adapters and advanced library tools stay opt-in. Release packaging produces an unkeyed Store-ready `SyrinNext_4.0.0.zip` without injecting the unpacked beta key (which applies only to development builds). There is no published Chrome Web Store item yet.
 
-The owner deferred Google Sync verification. Local backup and restore provide the supported manual transfer path for this beta. Automatic PiP is retired; manual PiP remains. Expansion of playlists, bulk downloads and advanced filters is paused while the core Facebook experience is verified. Store copy and screenshots are prepared for review without publishing.
+The owner deferred Google Sync verification and, on 2026-12-16, dropped the 3-5 small-group tester gate to prepare the official 4.0.0 release package and Store assets. Local backup and restore provide the supported manual transfer path. Automatic PiP is retired; manual PiP remains. Expansion of playlists, bulk downloads and advanced filters remains paused while the core Facebook experience is verified. Store copy and 4.0.0 screenshots are prepared for owner review without publishing.

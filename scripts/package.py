@@ -40,7 +40,7 @@ files = [
     'manifest.json', 'background.js', 'shared.js', 'ui.js', 'storage.js', 'content.js',
     'facebook.js', 'media.js', 'features.js', 'library.js', 'popup.html', 'popup.js', 'popup.css',
     'options.html', 'options.js', 'options.css', 'theme.css', 'hud.css', 'privacy.html', 'help.html',
-    'README.md', 'PRIVACY.md', 'LICENSE',
+    'README.md', 'README.vi.md', 'PRIVACY.md', 'LICENSE',
     '_locales/en/messages.json', '_locales/vi/messages.json',
 ]
 files += [str(path.relative_to(root)).replace('\\', '/') for path in sorted((root / 'icons').glob('*.png'))]
